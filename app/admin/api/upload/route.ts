@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { isAdminRequest } from '@/lib/admin/auth';
+import { logActivity } from '@/lib/admin/activity';
+import { PASSWORD_PENDING_MESSAGE, isAdminRequest } from '@/lib/admin/auth';
 import { uploadImage } from '@/lib/admin/docs';
+import { can } from '@/lib/admin/permissions';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,7 +29,10 @@ function sameOrigin(request: NextRequest): boolean {
 
 /** Admin image upload → Sanity asset. Body: multipart form with one "file". */
 export async function POST(request: NextRequest) {
-  if (!(await isAdminRequest())) return json({ error: 'Oturum gerekli.' }, 401);
+  const user = await isAdminRequest();
+  if (!user) return json({ error: 'Oturum gerekli.' }, 401);
+  if (user.mustChangePassword) return json({ error: PASSWORD_PENDING_MESSAGE }, 403);
+  if (!can(user.role, 'media.upload')) return json({ error: 'Yetkiniz yok.' }, 403);
   if (!sameOrigin(request)) return json({ error: 'Geçersiz kaynak.' }, 403);
 
   const declared = Number(request.headers.get('content-length') ?? 0);
@@ -49,6 +54,7 @@ export async function POST(request: NextRequest) {
     const buffer = Buffer.from(await file.arrayBuffer());
     const name = file.name.replace(/[^\w.\- ()]+/g, '_').slice(0, 120) || 'image';
     const uploaded = await uploadImage(buffer, name, file.type);
+    logActivity(user, { action: 'media_upload', targetId: uploaded.assetId, targetType: 'sanity.imageAsset', label: name });
     return json(uploaded);
   } catch (err) {
     console.error('[admin/upload]', err);

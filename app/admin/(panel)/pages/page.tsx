@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 import { PAGE_DOCS } from '@/lib/admin/pageFields';
 
 import { ButtonLink } from '../../_ui/Button';
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Sayfa Metinleri' };
 const dateFmt = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 export default async function PagesIndex() {
-  await requireAdmin();
+  await requireCapability('pages.edit');
   const summaries = await getSingletonSummaries(PAGE_DOCS.map((d) => d.type));
   return (
     <div className="a-page">

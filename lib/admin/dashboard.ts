@@ -122,3 +122,66 @@ export async function getDashboardData(): Promise<DashboardData> {
     },
   };
 }
+
+/* ── Widgets (each loaded separately so one failure never breaks the page) ── */
+
+export interface DashboardSchedule {
+  id: string;
+  docId: string;
+  docType: string;
+  label: string;
+  action: 'publish' | 'unpublish';
+  runAt: string;
+  href: string;
+}
+
+/** Next 5 pending scheduled publish/unpublish runs. */
+export async function getUpcomingSchedules(): Promise<DashboardSchedule[]> {
+  const rows = await adminClient().fetch<
+    { _id: string; docId?: string; docType?: string; label?: string; action?: string; runAt?: string }[]
+  >(
+    `*[_type == "adminSchedule" && _id in path("admin.schedule.*") && status == "pending"] | order(runAt asc)[0...5]{_id, docId, docType, label, action, runAt}`,
+  );
+  return rows
+    .filter((r) => r.docId && r.docType && r.runAt)
+    .map((r) => ({
+      id: r._id,
+      docId: r.docId!,
+      docType: r.docType!,
+      label: r.label?.trim() || TYPE_LABELS[r.docType!] || 'İsimsiz',
+      action: r.action === 'unpublish' ? 'unpublish' : 'publish',
+      runAt: r.runAt!,
+      href: adminHrefFor(r.docType!, r.docId!),
+    }));
+}
+
+export interface DashboardMessage {
+  id: string;
+  name: string;
+  subject: string;
+  receivedAt?: string;
+  href: string;
+}
+
+/** Unread contact messages: count + the 3 newest. */
+export async function getUnreadMessagesSummary(): Promise<{ count: number; latest: DashboardMessage[] }> {
+  const r = await adminClient().fetch<{
+    count: number;
+    latest: { _id: string; name?: string; subject?: string; receivedAt?: string }[];
+  }>(
+    `{
+      "count": count(*[_type == "adminMessage" && _id in path("admin.msg.*") && status == "unread"]),
+      "latest": *[_type == "adminMessage" && _id in path("admin.msg.*") && status == "unread"] | order(receivedAt desc)[0...3]{_id, name, subject, receivedAt}
+    }`,
+  );
+  return {
+    count: r.count ?? 0,
+    latest: (r.latest ?? []).map((m) => ({
+      id: m._id,
+      name: m.name?.trim() || 'İsimsiz',
+      subject: m.subject?.trim() || '(konu yok)',
+      receivedAt: m.receivedAt,
+      href: adminHrefFor('adminMessage', m._id),
+    })),
+  };
+}

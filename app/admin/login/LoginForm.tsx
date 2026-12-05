@@ -11,6 +11,26 @@ export function LoginForm({ next }: { next: string }) {
     <form action={action} className="a-stack" noValidate>
       <input type="hidden" name="next" value={next} />
       <div className="a-field">
+        <label className="a-label" htmlFor="admin-email">
+          E-posta
+        </label>
+        <input
+          id="admin-email"
+          name="email"
+          type="email"
+          className="a-input"
+          autoComplete="username"
+          inputMode="email"
+          spellCheck={false}
+          maxLength={254}
+          autoFocus
+          aria-describedby="admin-email-hint"
+        />
+        <p id="admin-email-hint" className="a-hint">
+          Sahip girişi için boş bırakın
+        </p>
+      </div>
+      <div className="a-field">
         <label className="a-label" htmlFor="admin-password">
           Şifre
         </label>
@@ -21,7 +41,7 @@ export function LoginForm({ next }: { next: string }) {
           className="a-input"
           autoComplete="current-password"
           required
-          autoFocus
+          maxLength={256}
           aria-invalid={state.error ? true : undefined}
           aria-describedby={state.error ? 'admin-login-error' : undefined}
         />

@@ -17,7 +17,9 @@ import Image from '@/components/Image';
 import { assetUrl, imageFromAsset } from '@/lib/admin/image';
 import type { AdminImage } from '@/lib/admin/types';
 
+import { Button } from './Button';
 import { Icon } from './Icon';
+import { MEDIA_PICKER_READY, MediaPickerDialog } from './MediaPickerDialog';
 import { useToast } from './Toast';
 import { rejectReason, runPool, UPLOAD_CONCURRENCY, uploadImageFile } from './upload';
 
@@ -59,6 +61,7 @@ export function ImageGrid({
   const [pending, setPending] = useState<Pending[]>([]);
   const [dragOver, setDragOver] = useState(false);
   const [announce, setAnnounce] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   // Latest value for async completions (several uploads finish between renders).
   const valueRef = useRef(value);
@@ -115,10 +118,13 @@ export function ImageGrid({
       if (reason) toast.error(reason);
       else accepted.push(f);
     }
-    const room = max - valueRef.current.length - pending.length;
+    // Single-image field (e.g. artist cover): a new image replaces the current one, with undo.
+    const replacing = max === 1 && valueRef.current.length === 1 && pending.length === 0;
+    const room = replacing ? 1 : max - valueRef.current.length - pending.length;
     if (accepted.length > room) toast.error(`En fazla ${max} görsel eklenebilir.`);
     const batch = accepted.slice(0, Math.max(0, room));
     if (batch.length === 0) return;
+    const previous = replacing ? valueRef.current : null;
 
     const items: Pending[] = batch.map((f) => ({
       id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -138,7 +144,13 @@ export function ImageGrid({
         if (img) ready.push(img);
         head++;
       }
-      if (ready.length) commit([...valueRef.current, ...ready]);
+      if (!ready.length) return;
+      if (previous) {
+        commit(ready.slice(0, 1));
+        toast.show('Kapak değiştirildi.', { action: { label: 'Geri al', onClick: () => commit(previous) } });
+      } else {
+        commit([...valueRef.current, ...ready]);
+      }
     };
     const finish = (i: number) => {
       setPending((list) => list.filter((p) => p.id !== items[i].id));
@@ -165,6 +177,27 @@ export function ImageGrid({
     if (ok > 0) setAnnounce(`${ok} görsel yüklendi.`);
     if (failed > 0) toast.error(`${failed} görsel yüklenemedi.`);
   }
+
+  // Images chosen in the media library: same rules as uploads (max === 1 replaces with undo).
+  const addPicked = (picked: AdminImage[]) => {
+    setPickerOpen(false);
+    if (picked.length === 0) return;
+    if (max === 1) {
+      const previous = valueRef.current;
+      commit(picked.slice(0, 1));
+      if (previous.length) toast.show('Kapak değiştirildi.', { action: { label: 'Geri al', onClick: () => commit(previous) } });
+      setAnnounce('Görsel kütüphaneden eklendi.');
+      return;
+    }
+    const room = Math.max(0, max - valueRef.current.length - pending.length);
+    if (picked.length > room) toast.error(`En fazla ${max} görsel eklenebilir.`);
+    const batch = picked.slice(0, room);
+    if (batch.length === 0) return;
+    commit([...valueRef.current, ...batch]);
+    setAnnounce(`${batch.length} görsel kütüphaneden eklendi.`);
+  };
+  const pickerMax = max === 1 ? 1 : Math.max(1, max - value.length - pending.length);
+  const pickerDisabled = max !== 1 && max - value.length - pending.length <= 0;
 
   const dismissPending = (pid: string) =>
     setPending((list) => {
@@ -204,12 +237,17 @@ export function ImageGrid({
             bilgisayardan seçin
           </button>
         </p>
-        <p className="a-hint">JPG, PNG, WebP, AVIF · dosya başına en fazla 40 MB (büyükler tarayıcıda küçültülür) · aynı anda 3 yükleme</p>
+        <p className="a-hint">
+          {max === 1 && value.length === 1
+            ? 'Yeni görsel mevcut görselin yerine geçer (geri alınabilir) · '
+            : ''}
+          JPG, PNG, WebP, AVIF · dosya başına en fazla 40 MB (büyükler tarayıcıda küçültülür) · aynı anda 3 yükleme
+        </p>
         <input
           ref={inputRef}
           type="file"
           accept="image/*"
-          multiple
+          multiple={max !== 1}
           hidden
           aria-labelledby={`${id}-label`}
           onChange={(e) => {
@@ -218,7 +256,17 @@ export function ImageGrid({
           }}
         />
       </div>
+      {MEDIA_PICKER_READY ? (
+        <div className="a-field__row">
+          <Button icon="image" onClick={() => setPickerOpen(true)} disabled={pickerDisabled}>
+            Kütüphaneden seç
+          </Button>
+        </div>
+      ) : null}
       {hint ? <p className="a-hint">{hint}</p> : null}
+      {MEDIA_PICKER_READY ? (
+        <MediaPickerDialog open={pickerOpen} max={pickerMax} onClose={() => setPickerOpen(false)} onPick={addPicked} />
+      ) : null}
 
       {value.length > 0 || pending.length > 0 ? (
         <DndContext id={`${id}-dnd`} sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>

@@ -1,14 +1,28 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { listActivity } from '@/lib/admin/activity';
 import { requireAdmin } from '@/lib/admin/auth';
 import { hasWriteToken } from '@/lib/admin/client';
-import { getDashboardData, type DashboardItem } from '@/lib/admin/dashboard';
+import {
+  getDashboardData,
+  getUnreadMessagesSummary,
+  getUpcomingSchedules,
+  type DashboardData,
+  type DashboardItem,
+  type DashboardMessage,
+  type DashboardSchedule,
+} from '@/lib/admin/dashboard';
+import { can, type Capability } from '@/lib/admin/permissions';
+import { adminHrefFor, editCapabilityFor } from '@/lib/admin/routes';
+import { ACTIVITY_LABELS, type ActivityEntry } from '@/lib/admin/types';
 
 import { ButtonLink } from '../_ui/Button';
 import { EmptyState } from '../_ui/EmptyState';
+import { ErrorState } from '../_ui/ErrorState';
 import { Icon } from '../_ui/Icon';
 import { PageHeader } from '../_ui/PageHeader';
+import { RelativeTime } from '../_ui/RelativeTime';
 
 export const metadata: Metadata = { title: 'Genel Bakış' };
 
@@ -24,17 +38,105 @@ function relative(iso?: string): string {
   return new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function ItemList({ items, withTime, empty }: { items: DashboardItem[]; withTime?: boolean; empty: string }) {
+function ItemList({
+  items,
+  withTime,
+  empty,
+  canOpen,
+}: {
+  items: DashboardItem[];
+  withTime?: boolean;
+  empty: string;
+  /** Rows the role cannot open render as plain text instead of a link to /admin/denied. */
+  canOpen: (type: string) => boolean;
+}) {
   if (items.length === 0) return <p className="a-muted a-bento__empty">{empty}</p>;
   return (
     <ul className="a-rows">
-      {items.map((item) => (
-        <li key={`${item.type}:${item.id}`}>
-          <Link href={item.href} className="a-row">
+      {items.map((item) => {
+        const body = (
+          <>
             <span className="a-row__label">{item.label}</span>
             <span className="a-row__meta">
               {item.typeLabel}
               {withTime && item.updatedAt ? ` · ${relative(item.updatedAt)}` : ''}
+            </span>
+          </>
+        );
+        return (
+          <li key={`${item.type}:${item.id}`}>
+            {canOpen(item.type) ? (
+              <Link href={item.href} className="a-row">
+                {body}
+              </Link>
+            ) : (
+              <div className="a-row">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const LOAD_ERROR = 'Yüklenemedi';
+const LOAD_DETAIL = 'Sayfayı yenileyin; sorun sürerse Sanity bağlantısını kontrol edin.';
+
+/** Settled value, null when the widget is hidden for this role, or 'error'. */
+type Widget<T> = T | null | 'error';
+async function widget<T>(enabled: boolean, load: () => Promise<T>, name: string): Promise<Widget<T>> {
+  if (!enabled) return null;
+  const [r] = await Promise.allSettled([load()]);
+  if (r.status === 'fulfilled') return r.value;
+  console.error(`[admin/dashboard] ${name} failed`, r.reason instanceof Error ? r.reason.message : 'unknown');
+  return 'error';
+}
+
+const QUICK_ACTIONS: { label: string; href: string; cap: Capability }[] = [
+  { label: 'Yeni AI iş', href: '/admin/ai-works/new', cap: 'content.create' },
+  { label: 'Yeni sanatçı', href: '/admin/artists/new', cap: 'content.create' },
+  { label: 'Yeni prodüksiyon', href: '/admin/production/new', cap: 'content.create' },
+  { label: 'Görsel yükle', href: '/admin/media', cap: 'media.upload' },
+  { label: 'AI portfolyoya ekle', href: '/admin/ai-portfolio', cap: 'portfolio.manage' },
+];
+
+function ActivityList({ entries }: { entries: ActivityEntry[] }) {
+  if (entries.length === 0) return <p className="a-muted a-bento__empty">Henüz yok.</p>;
+  return (
+    <ul className="a-rows">
+      {entries.map((e) => {
+        const text = `${e.actor.name} · ${ACTIVITY_LABELS[e.action] ?? e.action}${e.label ? ` · ${e.label}` : ''}`;
+        const meta = <RelativeTime iso={e.at} />;
+        return (
+          <li key={e._key}>
+            {e.targetId && e.targetType ? (
+              <Link href={adminHrefFor(e.targetType, e.targetId)} className="a-row">
+                <span className="a-row__label">{text}</span>
+                <span className="a-row__meta">{meta}</span>
+              </Link>
+            ) : (
+              <span className="a-row">
+                <span className="a-row__label">{text}</span>
+                <span className="a-row__meta">{meta}</span>
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ScheduleList({ items }: { items: DashboardSchedule[] }) {
+  if (items.length === 0) return <p className="a-muted a-bento__empty">Henüz yok.</p>;
+  return (
+    <ul className="a-rows">
+      {items.map((s) => (
+        <li key={s.id}>
+          <Link href={s.href} className="a-row">
+            <span className="a-row__label">{s.label}</span>
+            <span className="a-row__meta">
+              {s.action === 'publish' ? 'Yayınlanacak' : 'Yayından kalkacak'} · <RelativeTime iso={s.runAt} />
             </span>
           </Link>
         </li>
@@ -43,32 +145,63 @@ function ItemList({ items, withTime, empty }: { items: DashboardItem[]; withTime
   );
 }
 
+function MessageList({ items }: { items: DashboardMessage[] }) {
+  if (items.length === 0) return <p className="a-muted a-bento__empty">Henüz yok.</p>;
+  return (
+    <ul className="a-rows">
+      {items.map((m) => (
+        <li key={m.id}>
+          <Link href={m.href} className="a-row">
+            <span className="a-row__label">
+              {m.name} · {m.subject}
+            </span>
+            <span className="a-row__meta">{m.receivedAt ? <RelativeTime iso={m.receivedAt} /> : null}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default async function AdminDashboardPage() {
-  await requireAdmin();
+  const user = await requireAdmin();
+  const allowed = (cap: Capability) => can(user.role, cap);
+  const canOpen = (type: string) => allowed(editCapabilityFor(type));
 
   if (!hasWriteToken()) {
     return (
       <div className="a-page">
         <PageHeader index="01" title="Genel bakış" />
         <EmptyState title="Sanity yazma anahtarı eksik">
-          Sunucuda <code>SANITY_API_WRITE_TOKEN</code> tanımlanmadan panel içerik okuyamaz ve kaydedemez. Vercel →
-          Settings → Environment Variables bölümünden ekleyip yeniden dağıtın.
+          Sunucuda <code>SANITY_API_WRITE_TOKEN</code> tanımlanmadan panel içerik okuyamaz ve kaydedemez. Vercel → Settings →
+          Environment Variables bölümünden ekleyip yeniden dağıtın.
         </EmptyState>
       </div>
     );
   }
 
-  const data = await getDashboardData();
-  const { counts, health } = data;
-  const healthTotal =
-    health.missingAlt.length + health.missingSlug.length + health.duplicateSlugs.length + health.noImages.length;
+  const [main, activity, schedules, messages] = await Promise.all([
+    widget<DashboardData>(true, getDashboardData, 'overview'),
+    widget(allowed('activity.view'), () => listActivity({ days: 7, limit: 8 }), 'activity'),
+    widget(allowed('schedule.view'), getUpcomingSchedules, 'schedules'),
+    widget(allowed('messages.view'), getUnreadMessagesSummary, 'messages'),
+  ]);
+  const data = main && main !== 'error' ? main : null;
+  const counts = data?.counts;
+  const health = data?.health;
+  const healthTotal = health
+    ? health.missingAlt.length + health.missingSlug.length + health.duplicateSlugs.length + health.noImages.length
+    : 0;
+  const quick = QUICK_ACTIONS.filter((a) => allowed(a.cap));
 
-  const stats = [
-    { label: 'AI işler', value: counts.aiWorks, href: '/admin/ai-works' },
-    { label: 'AI portfolyo görseli', value: counts.portfolio, href: '/admin/ai-portfolio' },
-    { label: 'Sanatçı', value: counts.artists, href: '/admin/artists' },
-    { label: 'Prodüksiyon işi', value: counts.production, href: '/admin/production' },
-  ];
+  const stats = counts
+    ? [
+        { label: 'AI işler', value: counts.aiWorks, href: '/admin/ai-works' },
+        { label: 'AI portfolyo görseli', value: counts.portfolio, href: allowed('portfolio.manage') ? '/admin/ai-portfolio' : null },
+        { label: 'Sanatçı', value: counts.artists, href: '/admin/artists' },
+        { label: 'Prodüksiyon işi', value: counts.production, href: '/admin/production' },
+      ]
+    : [];
 
   return (
     <div className="a-page">
@@ -78,82 +211,170 @@ export default async function AdminDashboardPage() {
         intro="Sitedeki içeriğin durumu, yayın bekleyen taslaklar ve düzeltilmesi gerekenler."
         actions={
           <>
-            <ButtonLink href="/admin/ai-portfolio" icon="upload" variant="ghost">
-              Görsel yükle
-            </ButtonLink>
-            <ButtonLink href="/admin/ai-works/new" icon="plus" variant="primary">
-              Yeni AI iş
-            </ButtonLink>
+            {allowed('portfolio.manage') ? (
+              <ButtonLink href="/admin/ai-portfolio" icon="upload" variant="ghost">
+                Görsel yükle
+              </ButtonLink>
+            ) : null}
+            {allowed('content.create') ? (
+              <ButtonLink href="/admin/ai-works/new" icon="plus" variant="primary">
+                Yeni AI iş
+              </ButtonLink>
+            ) : null}
           </>
         }
       />
 
       <div className="a-bento">
-        <section className="a-bento__cell a-bento__stats" aria-label="Sayılar">
-          {stats.map((s) => (
-            <Link key={s.label} href={s.href} className="a-stat">
-              <span className="a-stat__value a-mono">{String(s.value).padStart(2, '0')}</span>
-              <span className="a-stat__label">{s.label}</span>
-            </Link>
-          ))}
-        </section>
-
-        <section className="a-bento__cell a-bento__wide" aria-labelledby="dash-drafts">
-          <h2 id="dash-drafts" className="a-bento__title">
-            Yayın bekleyen taslaklar <span className="a-mono a-faint">{String(data.drafts.length).padStart(2, '0')}</span>
-          </h2>
-          <ItemList items={data.drafts} withTime empty="Bekleyen taslak yok — tüm değişiklikler yayında." />
-        </section>
-
-        <section className="a-bento__cell" aria-labelledby="dash-recent">
-          <h2 id="dash-recent" className="a-bento__title">
-            Son değişiklikler
-          </h2>
-          <ItemList items={data.recent} withTime empty="Henüz değişiklik yok." />
-        </section>
-
-        <section className="a-bento__cell a-bento__wide" aria-labelledby="dash-health">
-          <h2 id="dash-health" className="a-bento__title">
-            İçerik sağlığı{' '}
-            <span className={`a-mono ${healthTotal ? 'a-warn' : 'a-ok'}`}>
-              {healthTotal ? `${healthTotal} sorun` : 'temiz'}
-            </span>
-          </h2>
-          {healthTotal === 0 ? (
-            <p className="a-muted a-bento__empty">
-              <Icon name="check" size={16} /> Alt metinler, slug’lar ve görseller yerinde.
-            </p>
-          ) : (
-            <div className="a-health">
-              {health.noImages.length ? (
-                <div>
-                  <h3 className="a-health__title">Görseli olmayan işler</h3>
-                  <ItemList items={health.noImages} empty="" />
+        {data ? (
+          <section className="a-bento__cell a-bento__stats" aria-label="Sayılar">
+            {stats.map((s) =>
+              s.href ? (
+                <Link key={s.label} href={s.href} className="a-stat">
+                  <span className="a-stat__value a-mono">{String(s.value).padStart(2, '0')}</span>
+                  <span className="a-stat__label">{s.label}</span>
+                </Link>
+              ) : (
+                <div key={s.label} className="a-stat">
+                  <span className="a-stat__value a-mono">{String(s.value).padStart(2, '0')}</span>
+                  <span className="a-stat__label">{s.label}</span>
                 </div>
-              ) : null}
-              {health.missingSlug.length ? (
-                <div>
-                  <h3 className="a-health__title">Slug eksik (sayfası açılmaz)</h3>
-                  <ItemList items={health.missingSlug} empty="" />
-                </div>
-              ) : null}
-              {health.duplicateSlugs.map((d) => (
-                <div key={d.slug}>
-                  <h3 className="a-health__title">
-                    Aynı slug: <span className="a-mono">{d.slug}</span>
-                  </h3>
-                  <ItemList items={d.items} empty="" />
-                </div>
+              ),
+            )}
+          </section>
+        ) : (
+          <section className="a-bento__cell a-bento__wide" aria-label="Sayılar">
+            <ErrorState title={`İçerik özeti ${LOAD_ERROR.toLowerCase()}`} detail={LOAD_DETAIL} />
+          </section>
+        )}
+
+        {quick.length ? (
+          <section className="a-bento__cell" aria-labelledby="dash-quick">
+            <h2 id="dash-quick" className="a-bento__title">
+              Hızlı işlemler
+            </h2>
+            <ul className="a-rows">
+              {quick.map((a) => (
+                <li key={a.href}>
+                  <Link href={a.href} className="a-row">
+                    <span className="a-row__label">{a.label}</span>
+                    <span className="a-row__meta">
+                      <Icon name="right" size={14} />
+                    </span>
+                  </Link>
+                </li>
               ))}
-              {health.missingAlt.length ? (
-                <div>
-                  <h3 className="a-health__title">Alt metin eksik</h3>
-                  <ItemList items={health.missingAlt} empty="" />
-                </div>
+            </ul>
+          </section>
+        ) : null}
+
+        {messages !== null ? (
+          <section className="a-bento__cell" aria-labelledby="dash-messages">
+            <h2 id="dash-messages" className="a-bento__title">
+              Mesajlar{' '}
+              {messages !== 'error' ? (
+                <span className={`a-mono ${messages.count ? 'a-warn' : 'a-faint'}`}>
+                  {String(messages.count).padStart(2, '0')} okunmamış
+                </span>
               ) : null}
-            </div>
-          )}
-        </section>
+            </h2>
+            {messages === 'error' ? (
+              <ErrorState title={LOAD_ERROR} detail={LOAD_DETAIL} />
+            ) : (
+              <MessageList items={messages.latest} />
+            )}
+            <Link href="/admin/messages" className="a-link">
+              Tüm mesajlar
+            </Link>
+          </section>
+        ) : null}
+
+        {schedules !== null ? (
+          <section className="a-bento__cell" aria-labelledby="dash-schedule">
+            <h2 id="dash-schedule" className="a-bento__title">
+              Planlı yayınlar
+            </h2>
+            {schedules === 'error' ? <ErrorState title={LOAD_ERROR} detail={LOAD_DETAIL} /> : <ScheduleList items={schedules} />}
+            <Link href="/admin/schedule" className="a-link">
+              Tüm planlı yayınlar
+            </Link>
+          </section>
+        ) : null}
+
+        {activity !== null ? (
+          <section className="a-bento__cell" aria-labelledby="dash-activity">
+            <h2 id="dash-activity" className="a-bento__title">
+              Son etkinlik
+            </h2>
+            {activity === 'error' ? <ErrorState title={LOAD_ERROR} detail={LOAD_DETAIL} /> : <ActivityList entries={activity} />}
+            <Link href="/admin/activity" className="a-link">
+              Tüm etkinlik
+            </Link>
+          </section>
+        ) : null}
+
+        {data ? (
+          <>
+            <section className="a-bento__cell a-bento__wide" aria-labelledby="dash-drafts">
+              <h2 id="dash-drafts" className="a-bento__title">
+                Yayın bekleyen taslaklar <span className="a-mono a-faint">{String(data.drafts.length).padStart(2, '0')}</span>
+              </h2>
+              <ItemList canOpen={canOpen} items={data.drafts} withTime empty="Bekleyen taslak yok — tüm değişiklikler yayında." />
+            </section>
+
+            <section className="a-bento__cell" aria-labelledby="dash-recent">
+              <h2 id="dash-recent" className="a-bento__title">
+                Son değişiklikler
+              </h2>
+              <ItemList canOpen={canOpen} items={data.recent} withTime empty="Henüz değişiklik yok." />
+            </section>
+          </>
+        ) : null}
+
+        {health ? (
+          <section className="a-bento__cell a-bento__wide" aria-labelledby="dash-health">
+            <h2 id="dash-health" className="a-bento__title">
+              İçerik sağlığı{' '}
+              <span className={`a-mono ${healthTotal ? 'a-warn' : 'a-ok'}`}>
+                {healthTotal ? `${healthTotal} sorun` : 'temiz'}
+              </span>
+            </h2>
+            {healthTotal === 0 ? (
+              <p className="a-muted a-bento__empty">
+                <Icon name="check" size={16} /> Alt metinler, slug’lar ve görseller yerinde.
+              </p>
+            ) : (
+              <div className="a-health">
+                {health.noImages.length ? (
+                  <div>
+                    <h3 className="a-health__title">Görseli olmayan işler</h3>
+                    <ItemList canOpen={canOpen} items={health.noImages} empty="" />
+                  </div>
+                ) : null}
+                {health.missingSlug.length ? (
+                  <div>
+                    <h3 className="a-health__title">Slug eksik (sayfası açılmaz)</h3>
+                    <ItemList canOpen={canOpen} items={health.missingSlug} empty="" />
+                  </div>
+                ) : null}
+                {health.duplicateSlugs.map((d) => (
+                  <div key={d.slug}>
+                    <h3 className="a-health__title">
+                      Aynı slug: <span className="a-mono">{d.slug}</span>
+                    </h3>
+                    <ItemList canOpen={canOpen} items={d.items} empty="" />
+                  </div>
+                ))}
+                {health.missingAlt.length ? (
+                  <div>
+                    <h3 className="a-health__title">Alt metin eksik</h3>
+                    <ItemList canOpen={canOpen} items={health.missingAlt} empty="" />
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </section>
+        ) : null}
       </div>
     </div>
   );

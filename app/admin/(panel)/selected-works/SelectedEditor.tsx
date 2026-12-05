@@ -63,7 +63,7 @@ export function SelectedEditor({
       backHref="/admin/selected-works"
       backLabel="Listelere dön"
       previewHref={cfg.previewHref}
-      deleteDescription=""
+      caps={{ publish: 'selected.manage' }}
       aside={
         <div className="a-stack">
           <p className="a-label">Sayı</p>
@@ -72,7 +72,7 @@ export function SelectedEditor({
           </p>
           <p className="a-hint">{cfg.intro}</p>
           <p className="a-hint">
-            Yayınla, bu sayfa belgesinin tüm taslağını yayına alır (Sayfa Metinleri’nde yaptığınız bekleyen değişiklikler dahil).
+            Yayınla yalnızca bu listeyi yayına alır; Sayfa Metinleri’ndeki bekleyen değişiklikler taslakta kalır.
           </p>
           <p className="a-hint">
             <kbd className="a-kbd">Ctrl S</kbd> kaydet · <kbd className="a-kbd">Ctrl Enter</kbd> yayınla

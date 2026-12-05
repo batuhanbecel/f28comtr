@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import { listPortfolioItems, listPortfolioTags } from '@/lib/admin/aiPortfolio';
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 
 import { PageHeader } from '../../_ui/PageHeader';
 import { AiPortfolioDesk } from './AiPortfolioDesk';
@@ -9,7 +9,7 @@ import { AiPortfolioDesk } from './AiPortfolioDesk';
 export const metadata: Metadata = { title: 'AI Portfolyo' };
 
 export default async function AiPortfolioPage() {
-  await requireAdmin();
+  await requireCapability('portfolio.manage');
   const [items, tags] = await Promise.all([listPortfolioItems(), listPortfolioTags()]);
   return (
     <div className="a-page">

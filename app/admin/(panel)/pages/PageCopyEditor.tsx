@@ -60,6 +60,8 @@ export function PageCopyEditor({
       backHref="/admin/pages"
       backLabel="Sayfa metinlerine dön"
       previewHref={config.previewHref}
+      docRef={{ id: config.type, type: config.type }}
+      caps={{ publish: 'pages.edit' }}
       onDiscarded={() => {
         toast.success('Taslak silindi.');
         router.push('/admin/pages');

@@ -1,30 +1,22 @@
 import type { Metadata } from 'next';
 
-import { listAiWorks } from '@/lib/admin/aiWorks';
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
+import { getListData } from '@/lib/admin/lists';
+import type { ListRow } from '@/lib/admin/lists.shared';
 
-import { ButtonLink } from '../../_ui/Button';
-import { PageHeader } from '../../_ui/PageHeader';
+import { ListError } from '../_bulk/ListError';
 import { AiWorksList } from './AiWorksList';
 
 export const metadata: Metadata = { title: 'AI Çalışmalar' };
 
 export default async function AiWorksPage() {
-  await requireAdmin();
-  const works = await listAiWorks();
-  return (
-    <div className="a-page">
-      <PageHeader
-        index="02"
-        title="AI çalışmalar"
-        intro="Sıra sitedeki sıradır: sürükleyin ya da oklarla taşıyın, değişiklik hemen yayına girer."
-        actions={
-          <ButtonLink href="/admin/ai-works/new" icon="plus" variant="primary">
-            Yeni AI iş
-          </ButtonLink>
-        }
-      />
-      <AiWorksList initial={works} />
-    </div>
-  );
+  await requireCapability('content.edit');
+  let data: { rows: ListRow[]; trashCount: number };
+  try {
+    data = await getListData('aiWork');
+  } catch (e) {
+    console.error('[admin/ai-works] list failed', e instanceof Error ? e.message : 'unknown');
+    return <ListError index="02" title="AI Çalışmalar" href="/admin/ai-works" />;
+  }
+  return <AiWorksList initial={data.rows} trashCount={data.trashCount} />;
 }

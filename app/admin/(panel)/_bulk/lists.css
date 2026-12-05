@@ -1,0 +1,91 @@
+/* WordPress-style content lists (AI works, artists, production, SEO). Imported by each list page. */
+.admin .a-lists__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.admin .a-lists__bar .a-search {
+  flex: 1 1 16rem;
+}
+.admin .a-lists__cell {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 0;
+}
+.admin .a-lists__text {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.admin .a-lists__title {
+  font-family: var(--font-display), var(--font-sans), sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--a-fg);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.admin .a-lists__title:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin .a-lists__title:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: 2px;
+}
+.admin .a-lists__sub {
+  color: var(--a-faint);
+  font-size: var(--text-ui, 0.8125rem);
+  overflow-wrap: anywhere;
+}
+.admin .a-lists__status {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+}
+.admin .a-lists__sched {
+  color: var(--a-muted);
+  font-size: var(--text-caption, 0.6875rem);
+  white-space: nowrap;
+}
+.admin .a-lists__failures {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--a-line-strong);
+}
+.admin .a-lists__failures-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.admin .a-lists__failures-title {
+  margin: 0;
+  font-weight: 600;
+}
+.admin .a-lists__failures ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.35rem;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-lists__failures li span {
+  color: var(--a-muted);
+}
+.admin .a-lists__tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--a-bg-2);
+}
+.admin .a-lists__count {
+  margin-left: auto;
+  color: var(--a-faint);
+  font-size: var(--text-ui, 0.8125rem);
+}

@@ -21,10 +21,14 @@ export default async function AdminLoginPage({ searchParams }: { searchParams: P
           <span className="a-mono">f/2.8</span> Panel
         </p>
         <h1 className="a-h1">Giriş</h1>
-        <p className="a-muted">İçerik paneline erişmek için şifrenizi girin.</p>
+        <p className="a-muted">İçerik paneline erişmek için e-posta adresinizi ve şifrenizi girin.</p>
         <LoginForm next={next} />
         <p className="a-fine">
-          Sorun mu var? <Link className="a-link" href="/studio">Studio</Link> hâlâ kullanılabilir.
+          Sorun mu var?{' '}
+          <Link className="a-link" href="/studio">
+            Studio
+          </Link>{' '}
+          hâlâ kullanılabilir.
         </p>
       </div>
     </main>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 import { getSelectedSummary } from '@/lib/admin/selectedWorks';
 import { SELECTED_KINDS, type SelectedKind } from '@/lib/admin/selectedWorks.shared';
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: 'Seçili İşler' };
 const ORDER: SelectedKind[] = ['site', 'hero', 'scene'];
 
 export default async function SelectedWorksPage() {
-  await requireAdmin();
+  await requireCapability('selected.manage');
   const summary = await getSelectedSummary();
   return (
     <div className="a-page">

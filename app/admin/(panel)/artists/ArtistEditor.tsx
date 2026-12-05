@@ -19,7 +19,7 @@ import { ImageGrid } from '../../_ui/ImageGrid';
 import { SlugField } from '../../_ui/SlugField';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
-import { deleteArtist, discardArtistDraft, publishArtist, saveArtistDraft } from './actions';
+import { deleteArtist, discardArtistDraft, publishArtist, saveArtistDraft, unpublishArtist } from './actions';
 import './artists.css';
 
 /** Aside cover: 2:3 object-cover, aside is ≤320px wide (full width below 1024px). */
@@ -76,12 +76,13 @@ export function ArtistEditor({ id, initial, status, exists }: { id: string; init
       backLabel="Sanatçılara dön"
       previewHref={editor.status !== 'draft' && v.slug ? `/${v.slug}` : null}
       publishProblems={problems}
-      deleteLabel="Bu sanatçıyı sil"
-      deleteDescription="Taslak ve yayındaki sürüm kalıcı olarak silinir. İşlerin künyelerinde bu sanatçıya verilen referanslar boşa düşer. Bu işlem geri alınamaz."
+      docRef={{ id, type: 'photographer' }}
+      onUnpublish={() => unpublishArtist(id)}
+      deleteDescription="Sanatçı siteden kalkar ve 30 gün boyunca Çöp Kutusu’ndan geri yüklenebilir. Bir işte veya listede kullanılıyorsa önce oradan kaldırmanız istenir."
       onDelete={async () => {
         const res = await deleteArtist(id);
         if (res.ok) {
-          toast.success('Sanatçı silindi.');
+          toast.success('Sanatçı çöpe taşındı.');
           router.push('/admin/artists');
           router.refresh();
         }

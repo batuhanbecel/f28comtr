@@ -1,0 +1,156 @@
+/* Revisions module (F3). Scoped under .admin like admin.css; tokens only, hairlines, no cards. */
+
+.admin .rv-note {
+  margin: 0;
+}
+
+.admin .rv-alert {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--a-line);
+  border-bottom: 1px solid var(--a-line);
+  color: var(--a-warn);
+  font-size: var(--text-ui, 0.8125rem);
+}
+
+.admin .rv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2rem;
+  border-top: 1px solid var(--a-line);
+  padding-top: 1.5rem;
+}
+@media (min-width: 1024px) {
+  .admin .rv-layout {
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
+    gap: 0;
+  }
+  .admin .rv-list {
+    position: sticky;
+    top: 1rem;
+    align-self: start;
+    max-height: calc(100svh - 6rem);
+    overflow-y: auto;
+    padding-right: 1.5rem;
+    border-right: 1px solid var(--a-line);
+  }
+  .admin .rv-detail {
+    padding-left: 2rem;
+  }
+}
+
+.admin .rv-list__items {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--a-line);
+}
+.admin .rv-list__items > li {
+  border-bottom: 1px solid var(--a-line);
+}
+
+.admin .rv-item {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0.6rem 0.5rem;
+  color: var(--a-fg);
+  text-decoration: none;
+  border-left: 2px solid transparent;
+}
+.admin .rv-item:hover {
+  background: var(--a-hover);
+}
+.admin .rv-item:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: -2px;
+}
+.admin .rv-item.is-current {
+  border-left-color: var(--a-fg);
+  background: var(--a-hover);
+}
+.admin .rv-item__time {
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .rv-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: var(--text-caption, 0.6875rem);
+}
+
+.admin .rv-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.05rem 0.35rem;
+  border: 1px solid var(--a-line-strong);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-caption, 0.6875rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+  white-space: nowrap;
+}
+.admin .rv-badge--panel,
+.admin .rv-badge--copy {
+  color: var(--a-fg);
+}
+
+.admin .rv-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+.admin .rv-detail__time {
+  font-size: 0.8em;
+  color: var(--a-muted);
+}
+
+.admin .rv-diff th[scope='row'] {
+  width: 28%;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 500;
+}
+.admin .rv-diff td {
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.admin .rv-diff__field {
+  display: block;
+}
+.admin .rv-diff__kind {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-caption, 0.6875rem);
+  letter-spacing: 0.04em;
+  color: var(--a-faint);
+}
+.admin .rv-diff__kind--removed {
+  color: var(--a-danger);
+}
+.admin .rv-diff__kind--added {
+  color: var(--a-ok);
+}
+.admin .rv-diff__before {
+  color: var(--a-muted);
+}
+
+.admin .rv-restore {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--a-line);
+}
+
+.admin .rv-skel {
+  display: grid;
+  gap: 1px;
+}

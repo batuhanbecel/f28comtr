@@ -10,8 +10,9 @@ import {
   ORDER_RANK_RE,
   sanitizeAiWorkFields,
 } from '@/lib/admin/aiWorks';
-import { requireAdmin } from '@/lib/admin/auth';
-import { assertDocId, deleteDocument, discardDraft, patchLive, publishDocument, saveDraftFields } from '@/lib/admin/docs';
+import { assertCan, requireAdmin } from '@/lib/admin/auth';
+import { assertDocId, discardDraft, patchLive, publishDocument, saveDraftFields, unpublishDocument } from '@/lib/admin/docs';
+import { trashDocument } from '@/lib/admin/trashCore';
 import type { SaveResult } from '@/lib/admin/types';
 
 interface Outcome {
@@ -23,8 +24,9 @@ const message = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen h
 
 /** Autosave: field-level patch of the draft. A brand-new work also gets its rank and default category. */
 export async function saveAiWorkDraft(id: string, fields: Partial<AiWorkForm>): Promise<SaveResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.edit');
     assertDocId(id);
     const clean = sanitizeAiWorkFields(fields);
     if (!(await aiWorkExists(id))) {
@@ -40,12 +42,13 @@ export async function saveAiWorkDraft(id: string, fields: Partial<AiWorkForm>): 
 }
 
 export async function publishAiWork(id: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.publish');
     assertDocId(id);
     const problems = await aiWorkPublishProblems(id);
     if (problems.length) return { ok: false, error: problems.join(' ') };
-    await publishDocument(id, AI_WORK_TYPE);
+    await publishDocument(id, AI_WORK_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };
@@ -54,8 +57,9 @@ export async function publishAiWork(id: string): Promise<Outcome> {
 
 /** Drop the draft. Returns the published values, or null when nothing is left. */
 export async function discardAiWorkDraft(id: string): Promise<Outcome & { values?: AiWorkForm | null }> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.edit');
     assertDocId(id);
     await discardDraft(id, AI_WORK_TYPE);
     const data = await getAiWork(id);
@@ -65,11 +69,13 @@ export async function discardAiWorkDraft(id: string): Promise<Outcome & { values
   }
 }
 
+/** Moves the document to the trash (restorable for 30 days). Export name kept for compatibility. */
 export async function deleteAiWork(id: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.trash');
     assertDocId(id);
-    await deleteDocument(id, AI_WORK_TYPE);
+    await trashDocument(id, AI_WORK_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };
@@ -78,11 +84,25 @@ export async function deleteAiWork(id: string): Promise<Outcome> {
 
 /** Reorder: write the new lexorank to the published doc and its draft (applies immediately). */
 export async function setAiWorkOrder(id: string, rank: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.reorder');
     assertDocId(id);
     if (typeof rank !== 'string' || !ORDER_RANK_RE.test(rank)) return { ok: false, error: 'Geçersiz sıra değeri.' };
     await patchLive(id, AI_WORK_TYPE, { orderRank: rank });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Take the work offline; it stays as a draft. */
+export async function unpublishAiWork(id: string): Promise<Outcome> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'content.unpublish');
+    assertDocId(id);
+    await unpublishDocument(id, AI_WORK_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };

@@ -52,6 +52,8 @@ export function AssetsEditor({
       backHref="/admin"
       backLabel="Panele dön"
       previewHref="/about"
+      docRef={{ id: 'siteAssets', type: 'siteAssets' }}
+      caps={{ publish: 'assets.edit' }}
       onDiscarded={() => {
         toast.success('Taslak silindi.');
         router.push('/admin');

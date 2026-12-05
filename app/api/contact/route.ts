@@ -1,4 +1,5 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
+import { markEmailResult, storeContactMessage } from '@/lib/admin/messages';
 import { sendContactEmail } from '@/lib/contactMail';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
       subject?: string;
       message?: string;
       website?: string;
+      lang?: string;
     };
 
     if (body.website?.trim()) {
@@ -57,8 +59,39 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'too_long' }, { status: 400 });
     }
 
-    await sendContactEmail({ name, email, subject, message });
-    return NextResponse.json({ ok: true });
+    // Store first: a stored message survives an SMTP failure.
+    const id = await storeContactMessage(
+      { name, email, subject, message, lang: body.lang },
+      { ip, userAgent: request.headers.get('user-agent') },
+    ).catch((e) => {
+      console.error('[api/contact] store', e instanceof Error ? e.message : 'unknown');
+      return null;
+    });
+
+    let emailed = true;
+    let emailError: string | undefined;
+    try {
+      await sendContactEmail({ name, email, subject, message });
+    } catch (e) {
+      emailed = false;
+      emailError = e instanceof Error ? e.message : 'unknown';
+      console.error('[api/contact] email', emailError);
+    }
+
+    if (id) {
+      const record = () =>
+        markEmailResult(id, emailed, emailError).catch((e) =>
+          console.error('[api/contact] markEmailResult', e instanceof Error ? e.message : 'unknown'),
+        );
+      try {
+        after(record);
+      } catch {
+        await record();
+      }
+    }
+
+    if (id || emailed) return NextResponse.json({ ok: true });
+    return NextResponse.json({ error: 'send_failed' }, { status: 500 });
   } catch (error) {
     console.error('[api/contact]', error);
     return NextResponse.json({ error: 'send_failed' }, { status: 500 });

@@ -1,11 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import {
-  LANG_COOKIE,
-  PREFS_COOKIE_MAX_AGE,
-  THEME_COOKIE,
-  langFromAcceptLanguage,
-} from '@/lib/prefs';
+import { LANG_COOKIE, PREFS_COOKIE_MAX_AGE, THEME_COOKIE, langFromAcceptLanguage } from '@/lib/prefs';
 import { ADMIN_COOKIE, safeAdminNext, verifySessionToken } from '@/lib/admin/session';
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
@@ -19,7 +14,11 @@ async function adminGate(request: NextRequest): Promise<NextResponse> {
   const isLogin = pathname === '/admin/login';
   let response: NextResponse;
   if (isLogin || (await verifySessionToken(request.cookies.get(ADMIN_COOKIE)?.value))) {
-    response = NextResponse.next();
+    // Signature-only here; requireAdmin() re-checks the user in the database.
+    // x-admin-path lets the panel layout send a temporary-password user to /admin/profile.
+    const requestHeaders = new Headers(request.headers);
+    requestHeaders.set('x-admin-path', pathname);
+    response = NextResponse.next({ request: { headers: requestHeaders } });
   } else if (pathname.startsWith('/admin/api/')) {
     response = NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 });
   } else {
@@ -88,7 +87,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|json|js|css|woff2?)$).*)',
-  ],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|json|js|css|woff2?)$).*)'],
 };

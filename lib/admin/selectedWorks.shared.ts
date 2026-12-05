@@ -55,6 +55,13 @@ export const SELECTED_KINDS: Record<SelectedKind, SelectedKindConfig> = {
   },
 };
 
+/** Top-level fields the Seçili İşler pickers own on singleton `docId` (empty for other documents). */
+export function pickerFieldsFor(docId: string): string[] {
+  return Object.values(SELECTED_KINDS)
+    .filter((k) => k.docId === docId)
+    .map((k) => k.field);
+}
+
 export function isSelectedKind(v: string): v is SelectedKind {
   return v === 'site' || v === 'hero' || v === 'scene';
 }

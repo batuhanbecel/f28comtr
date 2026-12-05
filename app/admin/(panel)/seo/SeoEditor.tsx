@@ -9,7 +9,7 @@ import { EditorLayout, EditorSection } from '../../_ui/EditorLayout';
 import { SelectField, TextArea, TextField } from '../../_ui/Field';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
-import { deleteSeo, discardSeoDraft, publishSeo, saveSeoDraft } from './actions';
+import { deleteSeo, discardSeoDraft, publishSeo, saveSeoDraft, unpublishSeo } from './actions';
 import { SEO_DESCRIPTION_MAX, SEO_PAGE_KEYS, SEO_TITLE_MAX, seoPageLabel, type SeoForm, type SeoLang } from './shared';
 
 const TITLE_IDEAL = 60;
@@ -106,11 +106,13 @@ export function SeoEditor({
       backHref="/admin/seo"
       backLabel="SEO listesine dön"
       publishProblems={problems}
-      deleteLabel="Bu SEO düzenlemesini sil"
+      docRef={{ id, type: 'seoOverride' }}
+      caps={{ publish: 'seo.edit', trash: 'seo.edit', unpublish: 'seo.edit' }}
+      onUnpublish={() => unpublishSeo(id)}
       onDelete={async () => {
         const res = await deleteSeo(id);
         if (res.ok) {
-          toast.success('SEO düzenlemesi silindi.');
+          toast.success('SEO düzenlemesi çöpe taşındı.');
           back();
         }
         return res;

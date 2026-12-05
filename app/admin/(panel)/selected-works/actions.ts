@@ -2,8 +2,9 @@
 
 import type { AdminImage, SaveResult } from '@/lib/admin/types';
 import type { PortfolioItem } from '@/lib/admin/aiPortfolio.shared';
-import { requireAdmin } from '@/lib/admin/auth';
-import { getDocWithDraft, publishDocument, saveDraftFields } from '@/lib/admin/docs';
+import { assertCan, requireAdmin } from '@/lib/admin/auth';
+import { getDocWithDraft, publishFields, saveDraftFields } from '@/lib/admin/docs';
+import { can } from '@/lib/admin/permissions';
 import { isPlainId, message } from '@/lib/admin/sanitize';
 import { getArtistPortfolioImages, getScenePortfolio, sanitizeSelectedValue } from '@/lib/admin/selectedWorks';
 import {
@@ -25,8 +26,9 @@ interface Outcome {
  * (other fields are edited elsewhere at the same time).
  */
 export async function saveSelectedList(kind: SelectedKind, value: unknown): Promise<SaveResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'selected.manage');
     if (!isSelectedKind(kind)) throw new Error('Geçersiz liste.');
     const cfg = SELECTED_KINDS[kind];
     const clean = sanitizeSelectedValue(kind, value);
@@ -37,13 +39,14 @@ export async function saveSelectedList(kind: SelectedKind, value: unknown): Prom
   }
 }
 
-/** Publishes the whole singleton draft (page copy edited in /admin/pages is included). */
+/** Publishes only this picker's field; unfinished page copy in the same singleton draft stays a draft. */
 export async function publishSelectedList(kind: SelectedKind): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'selected.manage');
     if (!isSelectedKind(kind)) throw new Error('Geçersiz liste.');
     const cfg = SELECTED_KINDS[kind];
-    await publishDocument(cfg.docId, cfg.docId);
+    await publishFields(cfg.docId, cfg.docId, { only: [cfg.field] }, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };
@@ -54,8 +57,9 @@ export async function publishSelectedList(kind: SelectedKind): Promise<Outcome> 
 export async function discardSelectedList(
   kind: SelectedKind,
 ): Promise<Outcome & { values?: Record<string, SelectedWorkItem[] | string[]> | null }> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'selected.manage');
     if (!isSelectedKind(kind)) throw new Error('Geçersiz liste.');
     const cfg = SELECTED_KINDS[kind];
     const { published } = await getDocWithDraft<Record<string, unknown>>(cfg.docId);
@@ -69,12 +73,14 @@ export async function discardSelectedList(
 
 /** Portfolio images of one artist (lazy, for the picker). */
 export async function loadArtistPortfolio(artistId: string): Promise<AdminImage[]> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  if (!can(user.role, 'selected.manage')) return [];
   if (!isPlainId(artistId)) return [];
   return getArtistPortfolioImages(artistId);
 }
 
 export async function loadScenePortfolio(): Promise<PortfolioItem[]> {
-  await requireAdmin();
+  const user = await requireAdmin();
+  if (!can(user.role, 'selected.manage')) return [];
   return getScenePortfolio();
 }

@@ -1,30 +1,22 @@
 import type { Metadata } from 'next';
 
-import { requireAdmin } from '@/lib/admin/auth';
-import { listProductionProjects } from '@/lib/admin/production';
+import { requireCapability } from '@/lib/admin/auth';
+import { getListData } from '@/lib/admin/lists';
+import type { ListRow } from '@/lib/admin/lists.shared';
 
-import { ButtonLink } from '../../_ui/Button';
-import { PageHeader } from '../../_ui/PageHeader';
+import { ListError } from '../_bulk/ListError';
 import { ProductionList } from './ProductionList';
 
 export const metadata: Metadata = { title: 'Prodüksiyon' };
 
 export default async function ProductionPage() {
-  await requireAdmin();
-  const projects = await listProductionProjects();
-  return (
-    <div className="a-page">
-      <PageHeader
-        index="05"
-        title="Prodüksiyon"
-        intro="Sıra /production sayfasındaki sıradır: sürükleyin ya da oklarla taşıyın, değişiklik hemen yayına girer."
-        actions={
-          <ButtonLink href="/admin/production/new" icon="plus" variant="primary">
-            Yeni proje
-          </ButtonLink>
-        }
-      />
-      <ProductionList initial={projects} />
-    </div>
-  );
+  await requireCapability('content.edit');
+  let data: { rows: ListRow[]; trashCount: number };
+  try {
+    data = await getListData('productionProject');
+  } catch (e) {
+    console.error('[admin/production] list failed', e instanceof Error ? e.message : 'unknown');
+    return <ListError index="05" title="Prodüksiyon" href="/admin/production" />;
+  }
+  return <ProductionList initial={data.rows} trashCount={data.trashCount} />;
 }

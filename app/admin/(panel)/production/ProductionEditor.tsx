@@ -19,7 +19,7 @@ import { ReferencePicker } from '../../_ui/ReferencePicker';
 import { SlugField } from '../../_ui/SlugField';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
-import { deleteProduction, discardProductionDraft, publishProduction, saveProductionDraft } from './actions';
+import { deleteProduction, discardProductionDraft, publishProduction, saveProductionDraft, unpublishProduction } from './actions';
 
 /** Aside cover: 4:5 object-cover, aside is ≤320px wide (full width below 1024px). */
 const COVER_SLOTS = [
@@ -81,11 +81,12 @@ export function ProductionEditor({
       backLabel="Prodüksiyona dön"
       previewHref={editor.status !== 'draft' && v.slug ? `/production/works/${v.slug}` : null}
       publishProblems={problems}
-      deleteLabel="Bu projeyi sil"
+      docRef={{ id, type: 'productionProject' }}
+      onUnpublish={() => unpublishProduction(id)}
       onDelete={async () => {
         const res = await deleteProduction(id);
         if (res.ok) {
-          toast.success('Proje silindi.');
+          toast.success('Proje çöpe taşındı.');
           router.push('/admin/production');
           router.refresh();
         }

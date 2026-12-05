@@ -3,17 +3,22 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
-import { requireAdmin } from '@/lib/admin/auth';
+import { logActivity } from '@/lib/admin/activity';
+import { getAdminUser, requireAdmin } from '@/lib/admin/auth';
 import { isSlugAvailable } from '@/lib/admin/docs';
 import { searchContent } from '@/lib/admin/search';
 import { ADMIN_COOKIE } from '@/lib/admin/session';
 import type { SearchHit } from '@/lib/admin/types';
 
 export async function logoutAction(): Promise<void> {
+  // No requireAdmin: logging out must work even for a revoked session.
+  const user = await getAdminUser();
   (await cookies()).delete({ name: ADMIN_COOKIE, path: '/' });
+  if (user) logActivity(user, { action: 'logout' });
   redirect('/admin/login');
 }
 
+/** Any signed-in user (never logged). */
 export async function paletteSearch(query: string): Promise<SearchHit[]> {
   await requireAdmin();
   if (typeof query !== 'string') return [];

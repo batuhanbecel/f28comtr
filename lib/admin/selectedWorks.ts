@@ -56,9 +56,9 @@ export async function getArtistPortfolioImages(artistId: string): Promise<AdminI
   return sanitizeImages(rows, 500) ?? [];
 }
 
-/** All published AI portfolio images, for the scene picker. */
+/** AI portfolio images for the scene picker: published only (a never-published draft cannot appear on the home scene). */
 export async function getScenePortfolio() {
-  return listPortfolioItems();
+  return (await listPortfolioItems()).filter((item) => item.status !== 'draft');
 }
 
 /** Whitelist + coerce one picker value into the Sanity field value. */

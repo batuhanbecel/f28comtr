@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 
 import { adminClient } from '@/lib/admin/client';
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 import { SITE_ASSETS_FIELDS, SITE_ASSETS_TYPE } from '@/lib/admin/pageFields';
 import { logoName, logoSlug } from '@/lib/logoNames';
 
@@ -27,7 +27,7 @@ async function logoNames(form: Record<string, unknown>): Promise<Record<string, 
 }
 
 export default async function AssetsPage() {
-  await requireAdmin();
+  await requireCapability('assets.edit');
   const data = await getSingleton(SITE_ASSETS_TYPE, SITE_ASSETS_FIELDS);
   const names = await logoNames(data.form);
   return <AssetsEditor initial={data.form} status={data.status} exists={data.exists} names={names} />;

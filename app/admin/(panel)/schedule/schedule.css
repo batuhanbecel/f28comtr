@@ -1,0 +1,63 @@
+.admin .sch-banner {
+  margin: 0 0 1rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--a-line);
+  border-bottom: 1px solid var(--a-line);
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-muted);
+  line-height: 1.55;
+  max-width: 70ch;
+}
+.admin .sch-times {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.5rem;
+  margin: 0 0 1.25rem;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-muted);
+}
+.admin .sch-times dt {
+  display: inline;
+}
+.admin .sch-times dd {
+  display: inline;
+  margin: 0 0 0 0.35rem;
+  color: inherit;
+}
+.admin .sch-doclink {
+  font-weight: 600;
+}
+.admin .sch-error {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-danger);
+  max-width: 48ch;
+}
+.admin .sch-status--failed {
+  color: var(--a-danger);
+}
+.admin .sch-form {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 34rem;
+}
+.admin .sch-docinfo {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--a-line);
+  border-bottom: 1px solid var(--a-line);
+}
+.admin .sch-docinfo p {
+  margin: 0;
+}
+.admin .sch-note {
+  margin: 0;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-muted);
+}
+.admin .sch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

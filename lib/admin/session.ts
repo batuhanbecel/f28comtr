@@ -1,10 +1,12 @@
 /**
- * Admin session token: base64url(JSON {iat, exp}) + "." + base64url(HMAC-SHA256).
+ * Admin session token (v2): base64url(JSON SessionPayload) + "." + base64url(HMAC-SHA256).
  *
  * Web Crypto only (no node:crypto) so the same code verifies the cookie in
  * proxy.ts and inside server actions / route handlers. Fails closed: without
  * a >=16 char ADMIN_PASSWORD and a >=32 char ADMIN_SESSION_SECRET nothing verifies.
  */
+
+import { isAdminRole, type AdminRole } from './permissions';
 
 export { ADMIN_COOKIE, ADMIN_THEME_COOKIE } from './constants';
 export const SESSION_TTL_SECONDS = 12 * 60 * 60;
@@ -52,10 +54,7 @@ function fromBase64Url(input: string): Uint8Array<ArrayBuffer> | null {
 }
 
 function importKey(secret: string): Promise<CryptoKey> {
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, [
-    'sign',
-    'verify',
-  ]);
+  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
 /** Raw HMAC-SHA256 digest of `data` under `secret`. */
@@ -64,42 +63,91 @@ export async function hmacDigest(secret: string, data: string): Promise<Uint8Arr
   return new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(data)));
 }
 
-export async function createSessionToken(now = Date.now()): Promise<{ token: string; expires: Date }> {
+/** Signed cookie payload (v2). `pw` = owner fingerprint, only on owner tokens. */
+export interface SessionPayload {
+  v: 2;
+  /** 'owner' | 'admin.user.<uuid>' */
+  sub: string;
+  role: AdminRole;
+  /** adminUser.tokenVersion at login; bumping it revokes every session. */
+  tv: number;
+  pw?: string;
+  iat: number;
+  exp: number;
+}
+
+const SUB_RE = /^admin\.user\.[0-9a-f-]{36}$/;
+const MAX_TOKEN_LENGTH = 1024;
+
+function validSub(sub: unknown, role: unknown): boolean {
+  if (sub === 'owner') return role === 'owner';
+  return typeof sub === 'string' && SUB_RE.test(sub) && role !== 'owner';
+}
+
+export async function createSessionToken(
+  p: { sub: string; role: AdminRole; tv: number; pw?: string },
+  now = Date.now(),
+): Promise<{ token: string; expires: Date }> {
   const config = getAdminConfig();
   if (!config) throw new Error('Admin panel is not configured');
+  if (!validSub(p.sub, p.role) || !isAdminRole(p.role) || !Number.isInteger(p.tv) || p.tv < 0) {
+    throw new Error('Invalid session subject');
+  }
   const iat = Math.floor(now / 1000);
   const exp = iat + SESSION_TTL_SECONDS;
-  const body = toBase64Url(encoder.encode(JSON.stringify({ iat, exp })));
+  const payload: SessionPayload = { v: 2, sub: p.sub, role: p.role, tv: p.tv, ...(p.pw ? { pw: p.pw } : {}), iat, exp };
+  const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
   const signature = toBase64Url(await hmacDigest(config.secret, body));
   return { token: `${body}.${signature}`, expires: new Date(exp * 1000) };
 }
 
-/** True only for an unexpired token signed with the current secret. */
-export async function verifySessionToken(token: string | undefined | null, now = Date.now()): Promise<boolean> {
+/**
+ * Signature + expiry + shape check only (proxy-safe, no database). Returns
+ * the payload, or null for v1 cookies, tampering, expiry or a bad subject.
+ * Server code must still call getAdminUser() (lib/admin/auth.ts), which
+ * checks the owner fingerprint / user document.
+ */
+export async function verifySessionToken(token: string | undefined | null, now = Date.now()): Promise<SessionPayload | null> {
   const config = getAdminConfig();
-  if (!config || !token || token.length > 512) return false;
+  if (!config || !token || token.length > MAX_TOKEN_LENGTH) return null;
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return null;
   const [body, sig] = parts;
   const signature = fromBase64Url(sig);
-  if (!signature || signature.length !== 32) return false;
+  if (!signature || signature.length !== 32) return null;
   try {
     const key = await importKey(config.secret);
     // subtle.verify compares in constant time.
     const valid = await crypto.subtle.verify('HMAC', key, signature, encoder.encode(body));
-    if (!valid) return false;
+    if (!valid) return null;
     const payloadBytes = fromBase64Url(body);
-    if (!payloadBytes) return false;
-    const payload = JSON.parse(new TextDecoder().decode(payloadBytes)) as { iat?: unknown; exp?: unknown };
+    if (!payloadBytes) return null;
+    const raw = JSON.parse(new TextDecoder().decode(payloadBytes)) as Record<string, unknown> | null;
+    if (!raw || typeof raw !== 'object') return null;
+    const { v, sub, role, tv, pw, iat, exp } = raw;
+    if (v !== 2) return null;
+    if (!isAdminRole(role) || !validSub(sub, role)) return null;
+    if (typeof tv !== 'number' || !Number.isInteger(tv) || tv < 0) return null;
+    if (pw !== undefined && (typeof pw !== 'string' || pw.length > 64)) return null;
+    if (typeof iat !== 'number' || typeof exp !== 'number') return null;
     const nowSec = Math.floor(now / 1000);
-    if (typeof payload.iat !== 'number' || typeof payload.exp !== 'number') return false;
-    if (payload.iat > nowSec + MAX_SKEW_SECONDS) return false;
-    if (payload.exp <= nowSec) return false;
-    if (payload.exp - payload.iat > SESSION_TTL_SECONDS) return false;
-    return true;
+    if (iat > nowSec + MAX_SKEW_SECONDS) return null;
+    if (exp <= nowSec) return null;
+    if (exp - iat > SESSION_TTL_SECONDS) return null;
+    return { v: 2, sub: sub as string, role, tv, ...(typeof pw === 'string' ? { pw } : {}), iat, exp };
   } catch {
-    return false;
+    return null;
   }
+}
+
+/**
+ * Fingerprint of the current ADMIN_PASSWORD carried in owner tokens:
+ * changing the env password logs out every owner session.
+ */
+export async function ownerFingerprint(): Promise<string> {
+  const config = getAdminConfig();
+  if (!config) throw new Error('Admin panel is not configured');
+  return toBase64Url(await hmacDigest(config.secret, `owner-pw:${config.password}`)).slice(0, 16);
 }
 
 /**

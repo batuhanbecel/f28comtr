@@ -2,20 +2,20 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { listArtistOptions } from '@/lib/admin/artists';
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 import { getScenePortfolio, getSelectedEditorData } from '@/lib/admin/selectedWorks';
 import { isSelectedKind, SELECTED_KINDS } from '@/lib/admin/selectedWorks.shared';
 
 import { SelectedEditor } from '../SelectedEditor';
 
 export async function generateMetadata({ params }: { params: Promise<{ kind: string }> }): Promise<Metadata> {
-  await requireAdmin();
+  await requireCapability('selected.manage');
   const { kind } = await params;
   return { title: isSelectedKind(kind) ? SELECTED_KINDS[kind].title : 'Seçili işler' };
 }
 
 export default async function SelectedKindPage({ params }: { params: Promise<{ kind: string }> }) {
-  await requireAdmin();
+  await requireCapability('selected.manage');
   const { kind } = await params;
   if (!isSelectedKind(kind)) notFound();
   const cfg = SELECTED_KINDS[kind];

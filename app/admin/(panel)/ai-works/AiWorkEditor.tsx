@@ -20,7 +20,7 @@ import { SlugField } from '../../_ui/SlugField';
 import { TagInput } from '../../_ui/TagInput';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
-import { deleteAiWork, discardAiWorkDraft, publishAiWork, saveAiWorkDraft } from './actions';
+import { deleteAiWork, discardAiWorkDraft, publishAiWork, saveAiWorkDraft, unpublishAiWork } from './actions';
 
 /** Aside cover: 4:5 object-cover, aside is ≤320px wide (full width below 1024px). */
 const COVER_SLOTS = [
@@ -95,11 +95,12 @@ export function AiWorkEditor({
       backLabel="AI çalışmalara dön"
       previewHref={editor.status !== 'draft' && v.slug ? `/ai-powered/works/${v.slug}` : null}
       publishProblems={problems}
-      deleteLabel="Bu AI işi sil"
+      docRef={{ id, type: 'aiWork' }}
+      onUnpublish={() => unpublishAiWork(id)}
       onDelete={async () => {
         const res = await deleteAiWork(id);
         if (res.ok) {
-          toast.success('AI iş silindi.');
+          toast.success('AI iş çöpe taşındı.');
           router.push('/admin/ai-works');
           router.refresh();
         }

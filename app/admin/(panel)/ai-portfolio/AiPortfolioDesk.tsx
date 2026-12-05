@@ -14,7 +14,17 @@ import { Icon } from '../../_ui/Icon';
 import { SortableList, type SortableItemControls } from '../../_ui/SortableList';
 import { useToast } from '../../_ui/Toast';
 import { rejectReason, runPool, UPLOAD_CONCURRENCY, uploadImageFile } from '../../_ui/upload';
-import { bulkTagAction, createPortfolioItemsAction, createTagAction, deletePortfolioItemsAction, setPortfolioOrder } from './actions';
+import { StatusBadge } from '../../_ui/StatusBadge';
+import { useAdminUser } from '../../_ui/AdminUserContext';
+import {
+  bulkTagAction,
+  createPortfolioItemsAction,
+  createTagAction,
+  deletePortfolioItemsAction,
+  publishPortfolioDraftsAction,
+  scenePortfolioUsage,
+  setPortfolioOrder,
+} from './actions';
 import './portfolio.css';
 import { TagManager } from './TagManager';
 
@@ -26,6 +36,9 @@ type Filter = 'all' | 'none' | string;
 
 export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: PortfolioItem[]; initialTags: PortfolioTag[] }) {
   const toast = useToast();
+  const { can } = useAdminUser();
+  const canPublish = can('content.publish');
+  const canTrash = can('content.trash');
   const [items, setItems] = useState(initialItems);
   const [tags, setTags] = useState(initialTags);
   const [filter, setFilter] = useState<Filter>('all');
@@ -33,6 +46,7 @@ export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: P
   const [popOpen, setPopOpen] = useState(false);
   const [manage, setManage] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [sceneUsage, setSceneUsage] = useState(0);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [dragOver, setDragOver] = useState(false);
@@ -185,21 +199,42 @@ export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: P
     toast.success(`Etiket oluşturuldu ve ${ids.length} görsele eklendi.`);
   };
 
+  const askDelete = async () => {
+    setSceneUsage(0);
+    setConfirmDelete(true);
+    setSceneUsage(await scenePortfolioUsage(selectedItems.map((i) => i._id)));
+  };
+
   const deleteSelected = async () => {
     const ids = selectedItems.map((i) => i._id);
     setBusy(true);
-    const res = await deletePortfolioItemsAction(ids);
+    const res = await deletePortfolioItemsAction(ids, true);
     setBusy(false);
     setConfirmDelete(false);
-    if (!res.ok) {
-      toast.error(res.error);
-      return;
+    const gone = new Set(res.done);
+    if (gone.size > 0) {
+      const removed = selectedItems.filter((i) => gone.has(i._id));
+      setItems((prev) => prev.filter((i) => !gone.has(i._id)));
+      setTags((prev) => prev.map((t) => ({ ...t, count: t.count - removed.filter((i) => i.tagIds.includes(t._id)).length })));
+      setSelected((prev) => new Set([...prev].filter((id) => !gone.has(id))));
+      toast.success(`${gone.size} görsel çöpe taşındı — 30 gün içinde Çöp Kutusu’ndan geri yüklenebilir.`);
     }
-    const gone = new Set(ids);
-    setItems((prev) => prev.filter((i) => !gone.has(i._id)));
-    setTags((prev) => prev.map((t) => ({ ...t, count: t.count - selectedItems.filter((i) => i.tagIds.includes(t._id)).length })));
-    setSelected(new Set());
-    toast.success(`${ids.length} görsel silindi.`);
+    if (res.failed.length > 0) toast.error(res.failed[0].error);
+  };
+
+  const selectedDrafts = selectedItems.filter((i) => i.status !== 'published');
+  const publishSelected = async () => {
+    const ids = selectedDrafts.map((i) => i._id);
+    if (ids.length === 0) return;
+    setBusy(true);
+    const res = await publishPortfolioDraftsAction(ids);
+    setBusy(false);
+    const done = new Set(res.done);
+    if (done.size > 0) {
+      setItems((prev) => prev.map((i) => (done.has(i._id) ? { ...i, status: 'published' } : i)));
+      toast.success(`${done.size} görsel yayınlandı.`);
+    }
+    if (res.failed.length > 0) toast.error(res.failed[0].error);
   };
 
   /* ── render ────────────────────────────────────────────────────────── */
@@ -227,6 +262,7 @@ export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: P
           </button>
         ) : null}
         <div className="ap-tile__foot">
+          {item.status === 'draft' ? <StatusBadge status="draft" /> : null}
           <span className="ap-tile__tags">{tagNames.length ? tagNames.join(' · ') : <span className="a-faint">Etiketsiz</span>}</span>
           <span className="a-mono ap-tile__n">{String(c.index + 1).padStart(2, '0')}</span>
         </div>
@@ -320,9 +356,16 @@ export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: P
               <TagPopover tags={tags} tagState={tagState} onToggle={(id) => void applyTag(id)} onCreate={(n) => void createTagAndApply(n)} onClose={() => setPopOpen(false)} />
             ) : null}
           </div>
-          <Button size="sm" variant="danger" icon="trash" onClick={() => setConfirmDelete(true)} disabled={busy}>
-            Sil
-          </Button>
+          {canPublish && selectedDrafts.length > 0 ? (
+            <Button size="sm" icon="check" onClick={() => void publishSelected()} disabled={busy}>
+              Yayınla ({selectedDrafts.length})
+            </Button>
+          ) : null}
+          {canTrash ? (
+            <Button size="sm" variant="danger" icon="trash" onClick={() => void askDelete()} disabled={busy}>
+              Çöpe taşı
+            </Button>
+          ) : null}
           <Button size="sm" variant="ghost" icon="close" iconOnly label="Seçimi temizle" onClick={clearSelection} />
         </div>
       ) : null}
@@ -350,13 +393,14 @@ export function AiPortfolioDesk({ initialItems, initialTags }: { initialItems: P
 
       <ConfirmDialog
         open={confirmDelete}
-        title={`${selected.size} görsel silinsin mi?`}
-        confirmLabel="Kalıcı olarak sil"
+        title={`${selected.size} görsel çöpe taşınsın mı?`}
+        confirmLabel="Çöpe taşı"
         busy={busy}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={() => void deleteSelected()}
       >
-        Seçili görseller portfolyodan kalıcı olarak kaldırılır; anasayfa AI sahnesinde seçiliyse oradan da düşer. Bu işlem geri alınamaz.
+        Görseller siteden kalkar ve 30 gün boyunca Çöp Kutusu’ndan geri yüklenebilir.
+        {sceneUsage > 0 ? ` Anasayfa sahnesinde kullanılan ${sceneUsage} görsel oradan da çıkarılacak.` : ''}
       </ConfirmDialog>
     </div>
   );

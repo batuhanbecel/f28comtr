@@ -7,22 +7,67 @@ import { adminClient } from './client';
 import { revalidateDocument } from './docs';
 import { randomKey } from './image';
 import { isPlainId, str } from './sanitize';
+import { docStatus } from './types';
 
 export const PORTFOLIO_TYPE = 'aiPortfolioItem';
 export const TAG_TYPE = 'aiTag';
 
 const ASSET_RE = /^image-[a-f0-9]+-\d+x\d+-[a-z0-9]+$/i;
 
-/** Published portfolio items in site order. (Studio-only drafts are not listed.) */
+interface RawPortfolioRow {
+  _id: string;
+  assetRef?: string;
+  orderRank?: string;
+  tagIds?: (string | null)[] | null;
+}
+
+/**
+ * Pure: published + draft rows merged per published id (the draft wins for
+ * display), with their status, sorted by orderRank.
+ */
+export function mergePortfolioRows(rows: RawPortfolioRow[]): PortfolioItem[] {
+  const byId = new Map<string, { published?: RawPortfolioRow; draft?: RawPortfolioRow }>();
+  for (const r of rows) {
+    const isDraft = r._id.startsWith('drafts.');
+    const id = isDraft ? r._id.slice('drafts.'.length) : r._id;
+    const entry = byId.get(id) ?? {};
+    if (isDraft) entry.draft = r;
+    else entry.published = r;
+    byId.set(id, entry);
+  }
+  const items: PortfolioItem[] = [];
+  for (const [id, { published, draft }] of byId) {
+    const shown = draft?.assetRef ? draft : published;
+    if (!shown?.assetRef) continue;
+    items.push({
+      _id: id,
+      assetRef: shown.assetRef,
+      orderRank: shown.orderRank ?? published?.orderRank ?? '',
+      tagIds: (shown.tagIds ?? []).filter((t): t is string => Boolean(t)),
+      status: docStatus(Boolean(draft), Boolean(published)),
+    });
+  }
+  return items.sort((a, b) => (a.orderRank < b.orderRank ? -1 : a.orderRank > b.orderRank ? 1 : 0));
+}
+
+/** Portfolio items in site order, including Studio-only drafts (status 'draft'). */
 export async function listPortfolioItems(): Promise<PortfolioItem[]> {
-  const rows = await adminClient().fetch<{ _id: string; assetRef?: string; orderRank?: string; tagIds?: string[] }[]>(
-    `*[_type == "aiPortfolioItem" && !(_id in path("drafts.**")) && defined(image.asset)] | order(orderRank asc){
+  const rows = await adminClient().fetch<RawPortfolioRow[]>(
+    `*[_type == "aiPortfolioItem" && defined(image.asset)]{
       _id, "assetRef": image.asset._ref, orderRank, "tagIds": tags[]._ref
     }`,
   );
-  return rows
-    .filter((r) => r.assetRef)
-    .map((r) => ({ _id: r._id, assetRef: r.assetRef!, orderRank: r.orderRank ?? '', tagIds: (r.tagIds ?? []).filter(Boolean) }));
+  return mergePortfolioRows(rows);
+}
+
+/** How many of `ids` are used in the home AI scene (published or draft home copy). */
+export async function countSceneUsage(ids: string[]): Promise<number> {
+  if (ids.length === 0) return 0;
+  const refs = await adminClient().fetch<(string | null)[]>(
+    `*[_id in ["homeV2PageCopy", "drafts.homeV2PageCopy"]].aiSceneItems[_ref in $ids]._ref`,
+    { ids },
+  );
+  return new Set(refs.filter(Boolean)).size;
 }
 
 export async function listPortfolioTags(): Promise<PortfolioTag[]> {
@@ -85,7 +130,7 @@ export async function createPortfolioItems(assetIds: string[], tagIds: string[])
       image: { _type: 'image', asset: { _type: 'reference', _ref: assetRef } },
       ...(tagIds.length ? { tags: tagIds.map(tagRef) } : {}),
     });
-    created.push({ _id, assetRef, orderRank: ranks[i], tagIds });
+    created.push({ _id, assetRef, orderRank: ranks[i], tagIds, status: 'published' });
   });
   await tx.commit({ visibility: 'sync' });
   revalidateDocument({ _type: PORTFOLIO_TYPE });
@@ -107,18 +152,6 @@ export async function bulkSetTags(ids: string[], add: string[], remove: string[]
     const next = [...current.map((t) => ({ _type: 'reference' as const, _ref: t._ref, _key: t._key ?? randomKey() })), ...add.filter((a) => !have.has(a)).map(tagRef)];
     tx.patch(d._id, (p) => (next.length ? p.set({ tags: next }) : p.unset(['tags'])));
   }
-  await tx.commit({ visibility: 'sync' });
-  revalidateDocument({ _type: PORTFOLIO_TYPE });
-}
-
-export async function deletePortfolioItems(ids: string[]): Promise<void> {
-  const client = adminClient();
-  const existing = await client.fetch<string[]>(`*[_id in $all && _type == "aiPortfolioItem"]._id`, {
-    all: ids.flatMap((id) => [id, `drafts.${id}`]),
-  });
-  if (existing.length === 0) return;
-  const tx = client.transaction();
-  for (const id of existing) tx.delete(id);
   await tx.commit({ visibility: 'sync' });
   revalidateDocument({ _type: PORTFOLIO_TYPE });
 }

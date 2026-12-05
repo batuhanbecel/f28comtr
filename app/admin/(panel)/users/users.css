@@ -1,0 +1,159 @@
+/* Users, profile and activity modules (F1). Builds on app/admin/admin.css tokens: hairlines, no fills, mono numerals. */
+
+.admin .a-users-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.admin .a-users-toolbar .a-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+.admin .a-users-toolbar .a-tabs {
+  flex: 2 1 auto;
+}
+
+.admin .a-users-name {
+  display: grid;
+  gap: 0.1rem;
+}
+.admin .a-users-name a {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+.admin .a-users-name a:hover,
+.admin .a-users-name a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin .a-users-state {
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-users-state--disabled {
+  color: var(--a-faint);
+}
+.admin .a-users-state--locked {
+  color: var(--a-warn);
+}
+
+/* One-time temporary password */
+.admin .a-users-temp {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--a-line-strong);
+  border-bottom: 1px solid var(--a-line-strong);
+}
+.admin .a-users-temp__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.admin .a-users-temp__code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  letter-spacing: 0.06em;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--a-line-strong);
+  user-select: all;
+  word-break: break-all;
+}
+.admin .a-users-temp__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* Detail / profile */
+.admin .a-users-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 40rem;
+}
+.admin .a-users-formactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+}
+.admin .a-users-meta {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-users-meta dt {
+  color: var(--a-muted);
+}
+.admin .a-users-meta dd {
+  margin: 0;
+}
+.admin .a-users-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--a-line);
+}
+.admin .a-users-action:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.admin .a-users-action p {
+  margin: 0;
+  max-width: 36rem;
+}
+.admin .a-users-danger .a-esection__title {
+  color: var(--a-danger);
+}
+.admin .a-users-banner {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-left: 2px solid var(--a-warn);
+  font-size: var(--text-ui, 0.8125rem);
+}
+
+/* Activity */
+.admin .a-users-filters {
+  display: grid;
+  gap: 1rem;
+  margin: 1.5rem 0 1rem;
+}
+@media (min-width: 768px) {
+  .admin .a-users-filters {
+    grid-template-columns: repeat(3, minmax(0, 16rem));
+  }
+}
+.admin .a-users-when {
+  display: grid;
+  gap: 0.1rem;
+  white-space: nowrap;
+}
+.admin .a-users-when .a-reltime {
+  color: var(--a-faint);
+  font-size: var(--text-caption, 0.6875rem);
+}
+.admin .a-users-target {
+  display: grid;
+  gap: 0.1rem;
+}
+.admin .a-users-target__type {
+  color: var(--a-faint);
+  font-size: var(--text-caption, 0.6875rem);
+}
+.admin .a-users-detail {
+  color: var(--a-muted);
+  font-size: var(--text-ui, 0.8125rem);
+  overflow-wrap: anywhere;
+}
+.admin .a-users-note {
+  margin-top: 1.5rem;
+}

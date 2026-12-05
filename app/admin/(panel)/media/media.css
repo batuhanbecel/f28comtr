@@ -1,0 +1,314 @@
+/* Ortam Kütüphanesi — prefix a-media-. Tokens come from admin.css. */
+
+.admin .a-media-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-block: 1rem;
+}
+.admin .a-media-toolbar .a-search {
+  flex: 1 1 16rem;
+  max-width: 24rem;
+}
+.admin .a-media-toolbar__end {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+.admin .a-media-sort {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.admin .a-media-sort select {
+  min-height: 44px;
+}
+.admin .a-media-view {
+  display: inline-flex;
+  border: 1px solid var(--a-line-strong);
+}
+.admin .a-media-view button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--a-muted);
+  border: 0;
+  cursor: pointer;
+}
+.admin .a-media-view button + button {
+  border-left: 1px solid var(--a-line-strong);
+}
+.admin .a-media-view button[aria-pressed='true'] {
+  color: var(--a-fg);
+  background: var(--a-hover);
+}
+.admin .a-media-count {
+  margin: 0 0 0.75rem;
+  color: var(--a-faint);
+  font-size: 0.8125rem;
+}
+
+.admin .a-media-progress {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+}
+.admin .a-media-progress li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--a-muted);
+}
+
+/* Gapless grid: 2 cols on phones, 4 from 768, 6 from 1220 */
+.admin .a-media-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+@media (min-width: 768px) {
+  .admin .a-media-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1220px) {
+  .admin .a-media-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.admin .a-media-tile {
+  position: relative;
+  background: var(--a-bg);
+  min-width: 0;
+}
+.admin .a-media-tile.is-selected {
+  outline: 2px solid var(--a-fg);
+  outline-offset: -2px;
+  z-index: 1;
+}
+.admin .a-media-tile__thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+  overflow: hidden;
+  background: var(--a-bg-2, var(--a-hover));
+}
+.admin .a-media-tile__thumb img {
+  object-fit: cover;
+}
+.admin .a-media-tile__check {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: var(--a-frost);
+  backdrop-filter: blur(10px);
+}
+.admin .a-media-tile__meta {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.5rem 0.6rem 0.65rem;
+  font-size: 0.75rem;
+  min-width: 0;
+}
+.admin .a-media-tile__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin .a-media-tile__uses.is-unused {
+  color: var(--a-muted);
+}
+.admin .a-media-skel {
+  aspect-ratio: 1;
+  background: var(--a-bg);
+}
+
+.admin .a-media-listthumb {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.admin .a-media-listthumb__img {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  background: var(--a-hover);
+}
+.admin .a-media-listthumb__img img {
+  object-fit: cover;
+}
+.admin .a-media-listthumb__name {
+  overflow-wrap: anywhere;
+}
+
+/* Detail */
+.admin .a-media-detail {
+  display: grid;
+  gap: 2rem;
+}
+@media (min-width: 1024px) {
+  .admin .a-media-detail {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 3rem;
+  }
+}
+.admin .a-media-preview {
+  position: relative;
+  width: min(100%, calc(70svh * var(--ar, 1)));
+  aspect-ratio: var(--ar, 1);
+  background: var(--a-hover);
+  border: 1px solid var(--a-line);
+}
+.admin .a-media-preview img {
+  object-fit: contain;
+}
+.admin .a-media-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.4rem 1.25rem;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.admin .a-media-facts dt {
+  color: var(--a-faint);
+}
+.admin .a-media-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.admin .a-media-url {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+.admin .a-media-url input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.admin .a-media-section {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--a-line);
+}
+.admin .a-media-uses {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.admin .a-media-uses li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 0.6rem;
+  border-bottom: 1px solid var(--a-line);
+}
+.admin .a-media-uses a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.admin .a-media-danger {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--a-danger);
+}
+.admin .a-media-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Picker dialog */
+.admin .a-dialog.a-media-picker {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1.25rem;
+  overflow: auto;
+}
+.admin .a-media-picker__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.admin .a-media-picker__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+@media (min-width: 768px) {
+  .admin .a-media-picker__grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.admin .a-media-pick {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: var(--a-hover);
+  cursor: pointer;
+  overflow: hidden;
+}
+.admin .a-media-pick img {
+  object-fit: cover;
+}
+.admin .a-media-pick[aria-pressed='true'] {
+  outline: 3px solid var(--a-fg);
+  outline-offset: -3px;
+}
+.admin .a-media-pick:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.admin .a-media-pick__badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 28px;
+  padding: 0.2rem 0.45rem;
+  background: var(--a-fg);
+  color: var(--a-bg);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.admin .a-media-picker__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.admin .a-media-picker__more {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.75rem;
+}

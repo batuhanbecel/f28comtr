@@ -4,3 +4,7 @@ export async function cookies() {
     get: (_name: string) => undefined as { value: string } | undefined,
   };
 }
+
+export async function headers() {
+  return new Headers();
+}

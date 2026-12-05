@@ -3,12 +3,14 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import type { Capability } from '@/lib/admin/permissions';
 import type { SearchHit } from '@/lib/admin/types';
 
 import { paletteSearch } from '../_lib/actions';
+import { useAdminUser } from '../_ui/AdminUserContext';
 import { Icon } from '../_ui/Icon';
 import { useShortcut } from '../_ui/useShortcut';
-import { ADMIN_NAV } from './nav';
+import { visibleNav } from './nav';
 
 interface Entry {
   key: string;
@@ -18,9 +20,40 @@ interface Entry {
   href: string;
 }
 
-const STATIC: Entry[] = [
-  { key: 'new-ai', label: 'Yeni AI iş', sub: 'Boş bir AI çalışma aç', group: 'Eylemler', href: '/admin/ai-works/new' },
-  ...ADMIN_NAV.map((n) => ({ key: n.href, label: `${n.index} ${n.label}`, sub: n.hint, group: 'Bölümler', href: n.href })),
+const ACTIONS: (Entry & { cap?: Capability })[] = [
+  {
+    key: 'new-ai',
+    label: 'Yeni AI iş',
+    sub: 'Boş bir AI çalışma aç',
+    group: 'Eylemler',
+    href: '/admin/ai-works/new',
+    cap: 'content.create',
+  },
+  {
+    key: 'new-artist',
+    label: 'Yeni sanatçı',
+    sub: 'Sanatçı profili oluştur',
+    group: 'Eylemler',
+    href: '/admin/artists/new',
+    cap: 'content.create',
+  },
+  {
+    key: 'new-production',
+    label: 'Yeni prodüksiyon',
+    sub: 'Prodüksiyon projesi oluştur',
+    group: 'Eylemler',
+    href: '/admin/production/new',
+    cap: 'content.create',
+  },
+  {
+    key: 'upload',
+    label: 'Görsel yükle',
+    sub: 'Ortam Kütüphanesi',
+    group: 'Eylemler',
+    href: '/admin/media',
+    cap: 'media.upload',
+  },
+  { key: 'profile', label: 'Profil', sub: 'Hesap ve şifre', group: 'Eylemler', href: '/admin/profile' },
 ];
 
 const fold = (s: string) => s.toLocaleLowerCase('tr');
@@ -35,6 +68,26 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [hits, setHits] = useState<SearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [active, setActive] = useState(0);
+  const user = useAdminUser();
+  const statics = useMemo<Entry[]>(
+    () => [
+      ...ACTIONS.filter((a) => !a.cap || user.can(a.cap)).map((a) => ({
+        key: a.key,
+        label: a.label,
+        sub: a.sub,
+        group: a.group,
+        href: a.href,
+      })),
+      ...visibleNav(user.caps).map((n) => ({
+        key: n.href,
+        label: `${n.index} ${n.label}`,
+        sub: n.hint,
+        group: 'Bölümler',
+        href: n.href,
+      })),
+    ],
+    [user],
+  );
 
   useShortcut('mod+k', () => onOpenChange(!open));
 
@@ -70,10 +123,19 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
 
   const entries = useMemo<Entry[]>(() => {
     const q = fold(query.trim());
-    const statics = q ? STATIC.filter((e) => fold(`${e.label} ${e.sub ?? ''}`).includes(q)) : STATIC;
-    const found = query.trim().length >= 2 ? hits.map((h) => ({ key: `${h.type}:${h.id}`, label: h.label, sub: h.sub ? `${h.type} · ${h.sub}` : h.type, group: 'İçerik', href: h.href })) : [];
-    return [...statics, ...found];
-  }, [query, hits]);
+    const shown = q ? statics.filter((e) => fold(`${e.label} ${e.sub ?? ''}`).includes(q)) : statics;
+    const found =
+      query.trim().length >= 2
+        ? hits.map((h) => ({
+            key: `${h.type}:${h.id}`,
+            label: h.label,
+            sub: h.sub ? `${h.type} · ${h.sub}` : h.type,
+            group: 'İçerik',
+            href: h.href,
+          }))
+        : [];
+    return [...shown, ...found];
+  }, [query, hits, statics]);
 
   const close = () => {
     onOpenChange(false);
@@ -138,7 +200,11 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           lastGroup = entry.group;
           return (
             <li key={entry.key} role="presentation">
-              {header ? <p className="a-palette__group" role="presentation">{header}</p> : null}
+              {header ? (
+                <p className="a-palette__group" role="presentation">
+                  {header}
+                </p>
+              ) : null}
               <div
                 id={`${id}-${i}`}
                 role="option"

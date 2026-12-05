@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { randomUUID } from 'node:crypto';
 
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 
 import { emptySeoForm, takenPageKeys } from '../data';
 import { SeoEditor } from '../SeoEditor';
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Yeni SEO' };
 
 /** Nothing is written until the first edit (autosave creates the draft). */
 export default async function NewSeoPage({ searchParams }: { searchParams: Promise<{ pageKey?: string }> }) {
-  await requireAdmin();
+  await requireCapability('seo.edit');
   const { pageKey } = await searchParams;
   const id = randomUUID();
   const takenKeys = await takenPageKeys(id);

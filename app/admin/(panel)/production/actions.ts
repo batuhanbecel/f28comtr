@@ -1,7 +1,7 @@
 'use server';
 
-import { requireAdmin } from '@/lib/admin/auth';
-import { assertDocId, deleteDocument, discardDraft, patchLive, publishDocument, saveDraftFields } from '@/lib/admin/docs';
+import { assertCan, requireAdmin } from '@/lib/admin/auth';
+import { assertDocId, discardDraft, patchLive, publishDocument, saveDraftFields, unpublishDocument } from '@/lib/admin/docs';
 import {
   getProductionProject,
   newProductionRank,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/admin/production';
 import type { ProductionForm } from '@/lib/admin/production.shared';
 import { message, ORDER_RANK_RE } from '@/lib/admin/sanitize';
+import { trashDocument } from '@/lib/admin/trashCore';
 import type { SaveResult } from '@/lib/admin/types';
 
 interface Outcome {
@@ -21,8 +22,9 @@ interface Outcome {
 
 /** Autosave: field-level patch of the draft. A brand-new project also gets its rank. */
 export async function saveProductionDraft(id: string, fields: Partial<ProductionForm>): Promise<SaveResult> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.edit');
     assertDocId(id);
     const clean = sanitizeProductionFields(fields);
     if (!(await productionExists(id))) clean.orderRank = await newProductionRank();
@@ -35,12 +37,13 @@ export async function saveProductionDraft(id: string, fields: Partial<Production
 }
 
 export async function publishProduction(id: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.publish');
     assertDocId(id);
     const problems = await productionPublishProblems(id);
     if (problems.length) return { ok: false, error: problems.join(' ') };
-    await publishDocument(id, PRODUCTION_TYPE);
+    await publishDocument(id, PRODUCTION_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };
@@ -48,8 +51,9 @@ export async function publishProduction(id: string): Promise<Outcome> {
 }
 
 export async function discardProductionDraft(id: string): Promise<Outcome & { values?: ProductionForm | null }> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.edit');
     assertDocId(id);
     await discardDraft(id, PRODUCTION_TYPE);
     const data = await getProductionProject(id);
@@ -59,11 +63,13 @@ export async function discardProductionDraft(id: string): Promise<Outcome & { va
   }
 }
 
+/** Moves the document to the trash (restorable for 30 days). Export name kept for compatibility. */
 export async function deleteProduction(id: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.trash');
     assertDocId(id);
-    await deleteDocument(id, PRODUCTION_TYPE);
+    await trashDocument(id, PRODUCTION_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };
@@ -71,11 +77,25 @@ export async function deleteProduction(id: string): Promise<Outcome> {
 }
 
 export async function setProductionOrder(id: string, rank: string): Promise<Outcome> {
-  await requireAdmin();
+  const user = await requireAdmin();
   try {
+    assertCan(user, 'content.reorder');
     assertDocId(id);
     if (typeof rank !== 'string' || !ORDER_RANK_RE.test(rank)) return { ok: false, error: 'Geçersiz sıra değeri.' };
     await patchLive(id, PRODUCTION_TYPE, { orderRank: rank });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Take the project offline; it stays as a draft. */
+export async function unpublishProduction(id: string): Promise<Outcome> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'content.unpublish');
+    assertDocId(id);
+    await unpublishDocument(id, PRODUCTION_TYPE, user);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };

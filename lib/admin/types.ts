@@ -1,5 +1,7 @@
 /** Client-safe shared admin types (no server imports). */
 
+import type { AdminRole, Capability } from './permissions';
+
 export type DocStatus = 'published' | 'draft' | 'changed';
 
 export interface SanityReference {
@@ -47,4 +49,95 @@ export function docStatus(hasDraft: boolean, isPublished: boolean): DocStatus {
   if (hasDraft && isPublished) return 'changed';
   if (hasDraft) return 'draft';
   return 'published';
+}
+
+/* ── Users, roles, activity (WordPress-style panel) ─────────────────────── */
+
+/** Signed-in user as the client sees it — never carries hashes or tokens. */
+export interface AdminUserPublic {
+  id: string;
+  name: string;
+  email: string | null;
+  role: AdminRole;
+  isOwner: boolean;
+  caps: Capability[];
+}
+
+export type ActivityAction =
+  | 'login'
+  | 'login_failed'
+  | 'logout'
+  | 'publish'
+  | 'unpublish'
+  | 'trash'
+  | 'restore'
+  | 'purge'
+  | 'revision_restore'
+  | 'schedule_create'
+  | 'schedule_cancel'
+  | 'schedule_run'
+  | 'schedule_fail'
+  | 'user_create'
+  | 'user_update'
+  | 'user_disable'
+  | 'user_enable'
+  | 'user_delete'
+  | 'password_change'
+  | 'password_reset'
+  | 'sessions_revoke'
+  | 'media_upload'
+  | 'media_update'
+  | 'media_delete'
+  | 'message_delete'
+  | 'bulk_publish'
+  | 'bulk_trash';
+
+export interface ActivityEntry {
+  _key: string;
+  at: string;
+  actor: { id: string; name: string };
+  action: ActivityAction;
+  targetId?: string;
+  targetType?: string;
+  label?: string;
+  /** At most 300 characters. */
+  detail?: string;
+}
+
+export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
+  login: 'Giriş yaptı',
+  login_failed: 'Hatalı giriş denemesi',
+  logout: 'Çıkış yaptı',
+  publish: 'Yayınladı',
+  unpublish: 'Yayından kaldırdı',
+  trash: 'Çöpe taşıdı',
+  restore: 'Geri yükledi',
+  purge: 'Kalıcı olarak sildi',
+  revision_restore: 'Eski sürümü geri yükledi',
+  schedule_create: 'Yayın planladı',
+  schedule_cancel: 'Planı iptal etti',
+  schedule_run: 'Planlı işlemi çalıştırdı',
+  schedule_fail: 'Planlı işlem başarısız',
+  user_create: 'Kullanıcı ekledi',
+  user_update: 'Kullanıcıyı güncelledi',
+  user_disable: 'Kullanıcıyı devre dışı bıraktı',
+  user_enable: 'Kullanıcıyı etkinleştirdi',
+  user_delete: 'Kullanıcıyı sildi',
+  password_change: 'Şifresini değiştirdi',
+  password_reset: 'Şifre sıfırladı',
+  sessions_revoke: 'Oturumları kapattı',
+  media_upload: 'Görsel yükledi',
+  media_update: 'Görseli güncelledi',
+  media_delete: 'Görseli sildi',
+  message_delete: 'Mesajı sildi',
+  bulk_publish: 'Toplu yayınladı',
+  bulk_trash: 'Toplu çöpe taşıdı',
+};
+
+export type ListStatus = 'all' | 'published' | 'draft' | 'scheduled' | 'trash';
+
+export interface BulkResult {
+  ok: boolean;
+  done: string[];
+  failed: { id: string; label: string; error: string }[];
 }

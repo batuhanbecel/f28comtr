@@ -23,6 +23,17 @@ export function rejectReason(file: File): string | null {
   return null;
 }
 
+/** File name of the re-encoded JPEG: the extension is replaced; a name without one keeps its base ('photo' → 'photo.jpg'). */
+export function shrunkName(name: string): string {
+  const base = (typeof name === 'string' ? name : '').replace(/\.[^.]+$/, '').trim();
+  return `${base || 'image'}.jpg`;
+}
+
+/** Next downscale factor after an encode that is still too large. */
+export function nextScale(scale: number): number {
+  return scale * 0.8;
+}
+
 function canvasToBlob(canvas: HTMLCanvasElement, quality: number): Promise<Blob | null> {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality));
 }
@@ -50,10 +61,10 @@ async function shrinkToFit(file: File): Promise<File> {
       for (const quality of [0.92, 0.85, 0.78]) {
         const blob = await canvasToBlob(canvas, quality);
         if (blob && blob.size <= UPLOAD_BODY_TARGET_BYTES) {
-          return new File([blob], file.name.replace(/.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+          return new File([blob], shrunkName(file.name), { type: 'image/jpeg' });
         }
       }
-      scale *= 0.8;
+      scale = nextScale(scale);
     }
   } finally {
     bitmap.close();

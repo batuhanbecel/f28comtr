@@ -26,7 +26,12 @@ export interface DocumentEditor<T> {
   flush: () => Promise<boolean>;
   publishNow: () => Promise<boolean>;
   discardNow: () => Promise<ActionOutcome<T>>;
+  /** Set the badge after a server-side status change (e.g. 'draft' after Yayından kaldır). */
+  setStatus: (status: DocStatus) => void;
 }
+
+/** A failed autosave is retried once automatically after this delay. */
+export const SAVE_RETRY_MS = 5000;
 
 const snap = (v: unknown) => JSON.stringify(v ?? null);
 
@@ -64,6 +69,8 @@ export function useDocumentEditor<T extends Record<string, unknown>>({
   const savedRef = useRef<Record<string, string> | null>(null);
   const chain = useRef<Promise<boolean>>(Promise.resolve(true));
   const timer = useRef<number | null>(null);
+  const retryTimer = useRef<number | null>(null);
+  const retried = useRef(false);
   const actions = useRef({ save, publish, discard });
   useEffect(() => {
     actions.current = { save, publish, discard };
@@ -86,9 +93,12 @@ export function useDocumentEditor<T extends Record<string, unknown>>({
     return out;
   }, [saved]);
 
+  const flushRef = useRef<() => Promise<boolean>>(() => Promise.resolve(true));
   const flush = useCallback((): Promise<boolean> => {
     if (timer.current) window.clearTimeout(timer.current);
     timer.current = null;
+    if (retryTimer.current) window.clearTimeout(retryTimer.current);
+    retryTimer.current = null;
     chain.current = chain.current.then(async () => {
       const changed = changedFields();
       if (Object.keys(changed).length === 0) {
@@ -105,8 +115,17 @@ export function useDocumentEditor<T extends Record<string, unknown>>({
       if (!result.ok) {
         setSaveState('error');
         setError(result.error ?? 'Kaydedilemedi.');
+        // One automatic retry per failure streak (network blips, a 409 after a concurrent write).
+        if (!retried.current) {
+          retried.current = true;
+          retryTimer.current = window.setTimeout(() => {
+            retryTimer.current = null;
+            void flushRef.current();
+          }, SAVE_RETRY_MS);
+        }
         return false;
       }
+      retried.current = false;
       const base = saved();
       for (const [k, v] of Object.entries(changed)) base[k] = snap(v);
       setError(null);
@@ -119,6 +138,9 @@ export function useDocumentEditor<T extends Record<string, unknown>>({
     });
     return chain.current;
   }, [changedFields, saved]);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
 
   const schedule = useCallback(() => {
     if (timer.current) window.clearTimeout(timer.current);
@@ -192,14 +214,16 @@ export function useDocumentEditor<T extends Record<string, unknown>>({
   // Leaving the editor (client navigation) sends pending edits right away.
   useEffect(
     () => () => {
-      if (timer.current) {
-        window.clearTimeout(timer.current);
+      if (timer.current || retryTimer.current) {
+        if (timer.current) window.clearTimeout(timer.current);
+        if (retryTimer.current) window.clearTimeout(retryTimer.current);
         timer.current = null;
+        retryTimer.current = null;
         void flush();
       }
     },
     [flush],
   );
 
-  return { values, setField, status, saveState, savedAt, error, publishing, exists, flush, publishNow, discardNow };
+  return { values, setField, status, saveState, savedAt, error, publishing, exists, flush, publishNow, discardNow, setStatus };
 }
