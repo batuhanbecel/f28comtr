@@ -1,0 +1,222 @@
+/* AI portfolio desk — extends admin.css (scoped under .admin, prefix ap-). Hairlines, no shadows. */
+
+.admin .ap-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+.admin .ap-grid > li {
+  background: var(--a-bg);
+}
+.admin .ap-tile {
+  position: relative;
+  display: grid;
+  align-content: start;
+}
+.admin .ap-tile__media {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: var(--a-bg-2);
+  cursor: pointer;
+  color: inherit;
+}
+.admin .ap-tile__media:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: -2px;
+}
+.admin .ap-tile.is-selected .ap-tile__media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--a-primary-bg);
+  pointer-events: none;
+}
+.admin .ap-tile__check {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-frost);
+  backdrop-filter: blur(8px);
+  color: var(--a-primary-fg);
+}
+.admin .ap-tile.is-selected .ap-tile__check {
+  background: var(--a-primary-bg);
+  border-color: var(--a-primary-bg);
+}
+.admin .ap-tile__check svg {
+  opacity: 0;
+}
+.admin .ap-tile.is-selected .ap-tile__check svg {
+  opacity: 1;
+}
+.admin .ap-tile__handle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: var(--a-frost);
+  backdrop-filter: blur(8px);
+}
+.admin .ap-tile__foot {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 34px;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.75rem;
+  color: var(--a-muted);
+}
+.admin .ap-tile__tags {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin .ap-tile__n {
+  margin-left: auto;
+  color: var(--a-faint);
+}
+
+.admin .ap-selbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem var(--a-pad);
+  margin: 0 calc(var(--a-pad) * -1);
+  border-bottom: 1px solid var(--a-line);
+  background: var(--a-frost);
+  backdrop-filter: blur(14px);
+}
+.admin .ap-selbar__count {
+  margin-right: auto;
+}
+.admin .ap-pop {
+  position: absolute;
+  z-index: 6;
+  margin-top: 0.4rem;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: 60vh;
+  overflow: auto;
+  border: 1px solid var(--a-line-strong);
+  background: var(--a-bg-2);
+  padding: 0.5rem;
+}
+.admin .ap-poprow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.6rem;
+  border: 0;
+  background: transparent;
+  color: var(--a-fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.admin .ap-poprow:hover {
+  background: var(--a-hover);
+}
+.admin .ap-poprow:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: -2px;
+}
+.admin .ap-box {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--a-line-strong);
+}
+.admin .ap-box.is-all {
+  background: var(--a-primary-bg);
+  border-color: var(--a-primary-bg);
+  color: var(--a-primary-fg);
+}
+.admin .ap-box.is-some::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  background: var(--a-fg);
+}
+.admin .ap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.admin .ap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 36px;
+  padding: 0 0.8rem;
+  border: 1px solid var(--a-line-strong);
+  background: transparent;
+  color: var(--a-muted);
+  font: inherit;
+  font-size: var(--text-ui, 0.8125rem);
+  cursor: pointer;
+}
+.admin .ap-chip:hover {
+  background: var(--a-hover);
+}
+.admin .ap-chip:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: 2px;
+}
+.admin .ap-chip[aria-pressed='true'] {
+  background: var(--a-primary-bg);
+  border-color: var(--a-primary-bg);
+  color: var(--a-primary-fg);
+}
+.admin .ap-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed var(--a-line-strong);
+}
+.admin .ap-drop.is-over {
+  border-color: var(--a-fg);
+  background: var(--a-hover);
+}
+.admin .ap-tagrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--a-line);
+}
+@media (max-width: 767px) {
+  .admin .ap-tagrow {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin .ap-tile,
+  .admin .ap-chip {
+    transition: none;
+  }
+}

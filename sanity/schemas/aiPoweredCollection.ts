@@ -5,11 +5,17 @@ import { PortfolioImagesInput } from '../components/PortfolioImagesInput';
 import { slugifyTr } from '../lib/slugify';
 import { hasRoleFilter } from '@/lib/artistRoles';
 
+// ARCHIVED: replaced by one "aiWork" document per work. Kept registered
+// (read-only) because scripts/migrate-ai-works-to-documents.mjs reads it and
+// lib/sanity.aiPowered.ts falls back to it until the migration has run.
 export const aiPoweredCollection = defineType({
   name: 'aiPoweredCollection',
-  title: 'AI Powered Çalışmalar',
+  title: 'AI Powered Çalışmalar (arşiv)',
   type: 'document',
   icon: RobotIcon,
+  readOnly: true,
+  description:
+    'Arşivlendi — bu liste artık düzenlenmiyor. AI işleri "AI Çalışmalar" bölümünde her iş ayrı bir belge olarak yönetilir.',
   fields: [
     defineField({
       name: 'works',
@@ -267,7 +273,7 @@ export const aiPoweredCollection = defineType({
   ],
   preview: {
     prepare() {
-      return { title: 'AI Powered Çalışmalar' };
+      return { title: 'AI Powered Çalışmalar (arşiv)', subtitle: 'Yerine "AI Çalışmalar" kullanılıyor' };
     },
   },
 });

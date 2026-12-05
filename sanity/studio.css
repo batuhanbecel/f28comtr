@@ -1,536 +1,683 @@
 /**
- * Full-width Studio panes — document forms and custom gallery desks use the
- * full content area (similar to AI Portfolyo Görselleri).
+ * f/2.8 Studio — the site's "gallery" language inside Sanity.
+ * Pure black ground, hairline rules instead of cards, Geist headings, Inter
+ * body, mono numerals, one restrained accent (off-white, like the site CTA).
+ * Every rule is scoped under [data-f28-studio] (set on <html> by StudioShell).
+ * Keep --f28-accent in sync with STUDIO_ACCENT in sanity/theme.ts.
  */
 
-/* Sanity caps document forms at theme.container[1] via FormContainer */
-[data-ui='DocumentPanel'] [class*='FormContainer'] {
-  max-width: none !important;
-  width: 100% !important;
-  margin-inline: 0 !important;
-  box-sizing: border-box;
-}
-
-[data-ui='DocumentPanel'] [data-ui='ScrollContainer'],
-[data-ui='DocumentPanel'] form,
-[data-ui='DocumentPanel'] [data-as='form'] {
-  max-width: none !important;
-  width: 100%;
-}
-
-[data-ui='DocumentPanel'] [class*='RootStack'],
-[data-ui='DocumentPanel'] [class*='FormRowContainer'],
-[data-ui='DocumentPanel'] [class*='FormCell'],
-[data-ui='DocumentPanel'] [class*='ColumnarGrid'],
-[data-ui='DocumentPanel'] fieldset {
-  max-width: none !important;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-/* Gallery fields: use full pane width (break 2-col field layout gutter) */
-[data-ui='DocumentPanel'] fieldset:has(.f28-gallery-wide) [class*='ColumnarGrid'] {
-  grid-template-columns: 1fr !important;
-}
-
-[data-ui='DocumentPanel'] fieldset:has(.f28-gallery-wide) [class*='FormCell']:empty {
-  display: none;
-}
-
-/* Custom structure components (gallery desks) */
-[data-ui='PaneLayout'] [data-ui='ScrollContainer'] {
-  max-width: none !important;
-}
-
-/* Gallery thumb toolbar — force white icons (Sanity UI Button overrides color) */
-.f28-thumb-toolbar-btn,
-.f28-thumb-toolbar-btn svg,
-.f28-thumb-toolbar-btn path {
-  color: #ffffff !important;
-  fill: #ffffff !important;
-}
-
-.f28-thumb-toolbar-btn svg path[stroke] {
-  fill: none !important;
-  stroke: #ffffff !important;
-}
-
-/* Editable thumb: hover + edit affordance */
-.f28-thumb-card__media {
-  position: relative;
-  overflow: hidden;
-}
-
-.f28-thumb-card__img {
-  transition: transform 0.22s ease;
-}
-
-.f28-thumb-card--editable:hover .f28-thumb-card__img,
-.f28-thumb-card--editable:focus-within .f28-thumb-card__img {
-  transform: scale(1.04);
-}
-
-.f28-thumb-edit-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transition: opacity 0.18s ease;
-  pointer-events: none;
-}
-
-.f28-thumb-edit-overlay__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.35);
-}
-
-.f28-thumb-card--editable:hover .f28-thumb-edit-overlay,
-.f28-thumb-card--editable:focus-within .f28-thumb-edit-overlay {
-  opacity: 1;
-}
-
-.f28-thumb-card--editable:hover {
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
-}
-
-/* Wide gallery inputs (AI çalışma galerisi, portfolyo desk) */
-.f28-gallery-wide {
-  width: 100%;
-  max-width: none;
-}
-
-.f28-gallery-wide .f28-thumb-grid {
-  width: 100%;
-  max-width: 100%;
-}
-
-/* Çalışma galerisi document: full editor width */
-[data-ui='DocumentPanel'] .f28-gallery-wide {
-  padding-right: 0;
-}
-
-/* Confirmed from the rendered DOM: the works-gallery form is capped by the
-   styled-component `FormContainer-sc-*` (NOT a data-ui="Container", which isn't
-   present), and the field row adds an empty left gutter cell. Earlier rules
-   relied on a `[data-ui='DocumentPanel']` ancestor that doesn't match, so they
-   never applied. These target the real classes directly, scoped via
-   :has(.f28-gallery-wide) so only the gallery document is affected. */
-[class*='FormContainer']:has(.f28-gallery-wide),
-[class*='RootWrapper']:has(.f28-gallery-wide) {
-  max-width: none !important;
-  width: 100% !important;
-  margin-inline: 0 !important;
-}
-/* The field row keeps an empty left "gutter" cell that pushes the field to the
-   right. Neutralise the grid entirely (display:block) so the cells become full
-   width, hide the empty gutter cell, and force the field cell + its inner grid
-   to span everything. */
-[class*='FormRowContainer']:has(.f28-gallery-wide) {
-  display: block !important;
-}
-[class*='FormRowContainer']:has(.f28-gallery-wide) > [class*='FormCell']:empty {
-  display: none !important;
-}
-[class*='FormCell']:has(.f28-gallery-wide) {
-  grid-column: 1 / -1 !important;
-  width: 100% !important;
-  max-width: none !important;
-}
-[class*='ColumnarGrid']:has(> .f28-gallery-wide) {
-  display: block !important;
-}
-
-/* Array edit modal: prefer wide dialog on large screens */
-@media (min-width: 720px) {
-  [data-ui='Dialog'] [data-ui='DialogCard'] {
-    max-width: min(1120px, calc(100vw - 40px));
-    width: 100%;
-  }
-}
-
-/* ════════════════════════════════════════════════════════════════════════
-   f/2.8 — dark cinematic "production command center" polish
-   ACCENT must stay in sync with STUDIO_ACCENT in sanity/theme.ts (#C9A24B)
-   ════════════════════════════════════════════════════════════════════════ */
-
 :root {
-  --f28-accent: #c9a24b;
+  --f28-accent: #ededf0;
+  --f28-bg: #000;
+  --f28-bg-elev: #0b0b0c;
+  --f28-line: rgba(255, 255, 255, 0.1);
+  --f28-line-strong: rgba(255, 255, 255, 0.2);
+  --f28-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --f28-dur: 0.2s;
+  --f28-font-sans: var(--font-sans, 'Inter'), -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --f28-font-display: var(--font-display, 'Geist'), var(--f28-font-sans);
+  --f28-font-mono: var(--font-mono, 'Geist Mono'), 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
 }
 
-/* Crisper type rendering across the studio */
-[data-ui='ToolScreen'],
-[data-ui='PaneLayout'],
-[data-ui='Navbar'] {
-  -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
-}
-
-/* Restrained accent hairline beneath the top navigation */
-[data-ui='Navbar'] {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 1px 0 0 rgba(201, 162, 75, 0.22);
-}
-
-/* Structure list: editorial density + letter-spacing on item labels */
-[data-ui='PaneItem'] [data-ui='Text'] {
-  letter-spacing: 0.01em;
-}
-
-/* Pane headers feel like section labels */
-[data-ui='PaneHeader'] [data-ui='Text'] {
-  letter-spacing: 0.02em;
-}
-
-/* Publish / primary action buttons.
-   The legacy theme's solid button fill stopped applying after a Sanity update,
-   leaving the Publish button dark-on-dark (invisible). Force a visible accent
-   fill + dark, readable text directly — independent of the theme. Only solid
-   buttons (not bleed/ghost) so transparent toolbar buttons keep their look. */
-/* Confirmed from the DOM: the Publish button has NO data-tone/data-mode — it's a
-   default-tone button the dark theme paints near-black (#16161A), so it vanished
-   on the dark bg, and every [data-tone] selector missed it. Target it directly
-   by its unique publish icon (locale-independent) + the action testid, and give
-   it the accent fill with dark text. Also cover any real primary/positive solid
-   buttons as a bonus. */
-[data-ui='Button']:has(svg[data-sanity-icon='publish']),
-[data-testid='action-publish'],
-[data-testid='action-yayımla'],
-[data-ui='Button'][data-tone='primary']:not([data-mode='ghost']):not([data-mode='bleed']),
-[data-ui='Button'][data-tone='positive']:not([data-mode='ghost']):not([data-mode='bleed']) {
-  background-color: var(--f28-accent) !important;
-  border-color: var(--f28-accent) !important;
-  --card-bg-color: var(--f28-accent) !important;
-  --card-fg-color: #0a0a0b !important;
-}
-[data-ui='Button']:has(svg[data-sanity-icon='publish']) *,
-[data-testid='action-publish'] *,
-[data-testid='action-yayımla'] *,
-[data-ui='Button'][data-tone='primary']:not([data-mode='ghost']):not([data-mode='bleed']) *,
-[data-ui='Button'][data-tone='positive']:not([data-mode='ghost']):not([data-mode='bleed']) * {
-  color: #0a0a0b !important;
-}
-/* Disabled publish (nothing to publish): stay visible but clearly muted. */
-[data-ui='Button']:has(svg[data-sanity-icon='publish'])[data-disabled='true'] {
-  opacity: 0.5 !important;
-}
-
-/* Dark, slim scrollbars to match the cinematic base */
-[data-ui='PaneLayout'] *::-webkit-scrollbar,
-[data-ui='ToolScreen'] *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-}
-[data-ui='PaneLayout'] *::-webkit-scrollbar-thumb,
-[data-ui='ToolScreen'] *::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 999px;
-  border: 2px solid transparent;
-  background-clip: padding-box;
-}
-[data-ui='PaneLayout'] *::-webkit-scrollbar-thumb:hover,
-[data-ui='ToolScreen'] *::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
-  background-clip: padding-box;
-}
-
-/* ── Overview / dashboard ───────────────────────────────────────────────── */
-.f28-dash {
-  width: 100%;
-}
-
-.f28-dash-inner {
-  max-width: 1240px;
-  margin-inline: auto;
-  width: 100%;
-}
-
-.f28-dash-head {
-  padding-bottom: 24px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-.f28-dash-section-label {
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  font-size: 11px !important;
-  opacity: 0.7;
-}
-
-/* Grids follow the pane width (Sanity UI Grid follows the viewport, which
-   crams cards when the desk sidebar is open on a tablet) */
-.f28-dash-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 12px;
-}
-.f28-dash-cols {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
-  gap: 32px 28px;
-  align-items: start;
-}
-
-/* Live sync dot */
-.f28-dash-live {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #3aa76d;
-  box-shadow: 0 0 0 3px rgba(58, 167, 109, 0.18);
-  flex-shrink: 0;
-}
-.f28-dash-live.is-error {
-  background: #d8503e;
-  box-shadow: 0 0 0 3px rgba(216, 80, 62, 0.18);
-}
-
-/* Stat cards are buttons: whole card opens the list */
-.f28-dash-stat {
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  font: inherit;
-  /* Card-as-button loses the Card border; draw it explicitly */
-  border: 1px solid rgba(255, 255, 255, 0.1) !important;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
-}
-.f28-dash-stat:hover {
-  border-color: rgba(255, 255, 255, 0.24) !important;
-  background-color: rgba(255, 255, 255, 0.025) !important;
-}
-
-.f28-dash-stat__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  font-size: 19px;
-  border-radius: 8px;
-  color: var(--f28-accent);
-  background: rgba(201, 162, 75, 0.1);
-  flex-shrink: 0;
-}
-
-.f28-dash-num {
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-/* Hairline lists (drafts, health, recent, pages) */
-.f28-dash-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.f28-dash-list > li + li {
-  border-top: 1px solid var(--card-border-color, rgba(255, 255, 255, 0.08));
-}
-
-.f28-dash-row {
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-.f28-dash-row:hover,
-.f28-dash-page:hover {
-  background: rgba(255, 255, 255, 0.035) !important;
-}
-
-.f28-dash-thumb {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  overflow: hidden;
-  flex-shrink: 0;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.4);
-}
-.f28-dash-thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.f28-dash-issue__icon--caution {
-  color: #d9a441;
-}
-.f28-dash-issue__icon--primary {
-  color: rgba(255, 255, 255, 0.5);
-}
-
-.f28-dash-path {
-  font-family: var(--f28-font-mono, ui-monospace, monospace);
-}
-
-/* Home showcase: a gapless strip, like the site */
-.f28-dash-strip {
-  display: grid;
-  grid-template-columns: repeat(var(--slots, 6), minmax(0, 1fr));
-  gap: 2px;
-  border-radius: 6px;
-  overflow: hidden;
-}
-@media (max-width: 720px) {
-  .f28-dash-strip {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.f28-dash-strip__item,
-.f28-dash-strip__empty {
-  position: relative;
-  margin: 0;
-  aspect-ratio: 4 / 5;
-  background: rgba(255, 255, 255, 0.04);
-}
-.f28-dash-strip__item img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.f28-dash-strip__num {
-  position: absolute;
-  left: 6px;
-  bottom: 6px;
-  padding: 1px 5px;
-  border-radius: 3px;
-  font: 500 10px/1.5 var(--f28-font-mono, ui-monospace, monospace);
-  color: #fff;
-  background: rgba(0, 0, 0, 0.55);
-}
-.f28-dash-strip__empty {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.45);
-  font-size: 20px;
-  cursor: pointer;
-}
-.f28-dash-strip__empty:hover {
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.4);
-}
-
-.f28-dash button:focus-visible,
-.f28-dash [data-ui='Card'][data-as='button']:focus-visible {
-  outline: 2px solid var(--f28-accent);
-  outline-offset: 2px;
-}
-
-/* ════════════════════════════════════════════════════════════════════════
-   f/2.8 — branded "production OS" shell layer
-   Studio is forced to the dark scheme (StudioShell); these rules deepen the
-   brand identity. studio.css is only loaded on the /studio route.
-   ════════════════════════════════════════════════════════════════════════ */
-
-:root {
-  --f28-bg: #08080a;
-  --f28-bg-elev: #131316;
-  --f28-line: rgba(255, 255, 255, 0.08);
-  --f28-line-strong: rgba(255, 255, 255, 0.14);
-  --f28-font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --f28-font-mono: 'SF Mono', ui-monospace, 'JetBrains Mono', Menlo, Consolas, monospace;
-}
-
-/* Anti-flash: keep the page dark before the scheme flips on mount */
+/* Anti-flash: stay dark before the scheme flips on mount */
 html[data-f28-studio],
 html[data-f28-studio] body {
   background: var(--f28-bg);
   color-scheme: dark;
 }
 
-/* Brand typography across the studio */
-html[data-f28-studio] [data-ui='Text'],
-html[data-f28-studio] [data-ui='Heading'],
-html[data-f28-studio] [data-ui='Label'],
-html[data-f28-studio] [data-ui='TextInput'] input,
-html[data-f28-studio] [data-ui='TextArea'] textarea,
-html[data-f28-studio] button,
-html[data-f28-studio] input,
-html[data-f28-studio] textarea {
+/* ── Type ──────────────────────────────────────────────────────────────── */
+[data-f28-studio] [data-ui='ToolScreen'],
+[data-f28-studio] [data-ui='PaneLayout'],
+[data-f28-studio] [data-ui='Navbar'] {
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+[data-f28-studio] [data-ui='Text'],
+[data-f28-studio] [data-ui='Label'],
+[data-f28-studio] [data-ui='TextInput'] input,
+[data-f28-studio] [data-ui='TextArea'] textarea,
+[data-f28-studio] button,
+[data-f28-studio] input,
+[data-f28-studio] textarea {
   font-family: var(--f28-font-sans);
 }
 
-html[data-f28-studio] [data-ui='Heading'] {
-  letter-spacing: -0.01em;
+[data-f28-studio] [data-ui='Heading'],
+[data-f28-studio] [data-ui='PaneHeader'] h1,
+[data-f28-studio] [data-ui='PaneHeader'] [data-ui='Heading'],
+[data-f28-studio] .f28-dash h1 {
+  font-family: var(--f28-font-display);
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
-/* Flat workspace background — the site uses no glows, neither does the Studio */
-html[data-f28-studio] [data-ui='ToolScreen'],
-html[data-f28-studio] [data-ui='PaneLayout'] {
+[data-f28-studio] .f28-mono,
+[data-f28-studio] .f28-dash-num,
+[data-f28-studio] .f28-dash-path {
+  font-family: var(--f28-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-f28-studio] [data-ui='PaneItem'] [data-ui='Text'] {
+  letter-spacing: 0.005em;
+}
+
+/* ── Workspace: flat black, hairlines, frosted navbar ──────────────────── */
+[data-f28-studio] [data-ui='ToolScreen'],
+[data-f28-studio] [data-ui='PaneLayout'] {
   background: var(--f28-bg);
 }
 
-/* Navbar — glassy, brand hairline (extends earlier rule) */
-html[data-f28-studio] [data-ui='Navbar'] {
-  background: rgba(8, 8, 10, 0.82);
-  backdrop-filter: saturate(140%) blur(10px);
-  -webkit-backdrop-filter: saturate(140%) blur(10px);
+[data-f28-studio] [data-ui='Navbar'] {
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: saturate(140%) blur(12px);
+  border-bottom: 1px solid var(--f28-line);
+  box-shadow: none;
 }
 
-/* Structure list — navigation feels like a production index */
-html[data-f28-studio] [data-ui='PaneItem'] [data-ui='Text'] {
-  letter-spacing: 0.015em;
+[data-f28-studio] [data-ui='Navbar'] [data-ui='Button'][data-mode='bleed'] {
+  color: rgba(244, 244, 246, 0.85);
 }
 
-/* Active / selected nav item — accent rail */
-html[data-f28-studio] [data-ui='PaneItem'][data-selected] {
-  position: relative;
-  background: rgba(201, 162, 75, 0.08) !important;
-}
-html[data-f28-studio] [data-ui='PaneItem'][data-selected]::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 6px;
-  bottom: 6px;
-  width: 2px;
-  border-radius: 2px;
-  background: var(--f28-accent);
-}
-
-/* Pane headers read like editorial section labels */
-html[data-f28-studio] [data-ui='PaneHeader'] {
+[data-f28-studio] [data-ui='PaneHeader'] {
   border-bottom: 1px solid var(--f28-line);
 }
 
-/* Inputs — refined surfaces + accent focus */
-html[data-f28-studio] [data-ui='TextInput'] input,
-html[data-f28-studio] [data-ui='TextArea'] textarea,
-html[data-f28-studio] [data-ui='Select'] select {
-  background: rgba(255, 255, 255, 0.02);
+/* Selected desk item: hairline rail, no tint block */
+[data-f28-studio] [data-ui='PaneItem'][data-selected] {
+  position: relative;
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+[data-f28-studio] [data-ui='PaneItem'][data-selected]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--f28-accent);
 }
 
-/* Cards/fieldsets — quiet separation between content blocks */
-html[data-f28-studio] [data-ui='DocumentPanel'] fieldset {
+/* Desk dividers read as small mono section labels */
+[data-f28-studio] [data-ui='PaneItem'] + hr,
+[data-f28-studio] hr[data-ui='Divider'] {
   border-color: var(--f28-line);
 }
 
-/* Document form: a touch more breathing room */
-html[data-f28-studio] [data-ui='DocumentPanel'] [class*='FormContainer'] {
-  padding-block: 4px;
+[data-f28-studio] [data-ui='TextInput'] input,
+[data-f28-studio] [data-ui='TextArea'] textarea,
+[data-f28-studio] [data-ui='Select'] select {
+  background: rgba(255, 255, 255, 0.02);
 }
 
-/* Login screen — branded, not stock */
-html[data-f28-studio] [data-ui='Dialog'] [data-ui='DialogCard'][data-ui='DialogCard'] {
+[data-f28-studio] [data-ui='DocumentPanel'] fieldset {
+  border-color: var(--f28-line);
+}
+
+[data-f28-studio] [data-ui='Dialog'] [data-ui='DialogCard'] {
   border: 1px solid var(--f28-line-strong);
 }
 
-/* Tone down the default avatar/menu noise so the brand reads first */
-html[data-f28-studio] [data-ui='Navbar'] [data-ui='Button'][data-mode='bleed'] {
-  color: rgba(244, 244, 246, 0.85);
+/* Visible focus ring everywhere */
+[data-f28-studio] button:focus-visible,
+[data-f28-studio] [role='button']:focus-visible,
+[data-f28-studio] a:focus-visible,
+[data-f28-studio] input:focus-visible,
+[data-f28-studio] textarea:focus-visible,
+[data-f28-studio] select:focus-visible {
+  outline: 2px solid var(--f28-accent);
+  outline-offset: 2px;
+}
+
+/* Publish / primary action: light fill, dark text (the site's CTA).
+   The Publish button has no data-tone, so it is matched by its icon / testid. */
+[data-f28-studio] [data-ui='Button']:has(svg[data-sanity-icon='publish']),
+[data-f28-studio] [data-testid='action-publish'],
+[data-f28-studio] [data-testid='action-yayımla'],
+[data-f28-studio] [data-ui='Button'][data-tone='primary']:not([data-mode='ghost']):not([data-mode='bleed']),
+[data-f28-studio] [data-ui='Button'][data-tone='positive']:not([data-mode='ghost']):not([data-mode='bleed']) {
+  background-color: var(--f28-accent) !important;
+  border-color: var(--f28-accent) !important;
+  --card-bg-color: var(--f28-accent) !important;
+  --card-fg-color: #0a0a0b !important;
+}
+[data-f28-studio] [data-ui='Button']:has(svg[data-sanity-icon='publish']) *,
+[data-f28-studio] [data-testid='action-publish'] *,
+[data-f28-studio] [data-testid='action-yayımla'] *,
+[data-f28-studio] [data-ui='Button'][data-tone='primary']:not([data-mode='ghost']):not([data-mode='bleed']) *,
+[data-f28-studio] [data-ui='Button'][data-tone='positive']:not([data-mode='ghost']):not([data-mode='bleed']) * {
+  color: #0a0a0b !important;
+}
+[data-f28-studio] [data-ui='Button']:has(svg[data-sanity-icon='publish'])[data-disabled='true'] {
+  opacity: 0.5 !important;
+}
+
+/* Slim dark scrollbars */
+[data-f28-studio] *::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+[data-f28-studio] *::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+[data-f28-studio] *::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.26);
+  background-clip: padding-box;
+}
+
+/* ── Full-width panes ───────────────────────────────────────────────────── */
+[data-f28-studio] [data-ui='DocumentPanel'] [class*='FormContainer'] {
+  max-width: none !important;
+  width: 100% !important;
+  margin-inline: 0 !important;
+  box-sizing: border-box;
+  padding-block: 4px;
+}
+
+[data-f28-studio] [data-ui='DocumentPanel'] [data-ui='ScrollContainer'],
+[data-f28-studio] [data-ui='DocumentPanel'] form,
+[data-f28-studio] [data-ui='DocumentPanel'] [data-as='form'] {
+  max-width: none !important;
+  width: 100%;
+}
+
+[data-f28-studio] [data-ui='DocumentPanel'] [class*='RootStack'],
+[data-f28-studio] [data-ui='DocumentPanel'] [class*='FormRowContainer'],
+[data-f28-studio] [data-ui='DocumentPanel'] [class*='FormCell'],
+[data-f28-studio] [data-ui='DocumentPanel'] [class*='ColumnarGrid'],
+[data-f28-studio] [data-ui='DocumentPanel'] fieldset {
+  max-width: none !important;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+[data-f28-studio] [data-ui='PaneLayout'] [data-ui='ScrollContainer'] {
+  max-width: none !important;
+}
+
+/* Gallery fields break out of the two-column field layout. The real class
+   names (styled-components) are matched by prefix, scoped via :has() so only
+   documents with a gallery field are affected. */
+[data-f28-studio] [data-ui='DocumentPanel'] fieldset:has(.f28-gallery-wide) [class*='ColumnarGrid'] {
+  grid-template-columns: 1fr !important;
+}
+[data-f28-studio] [data-ui='DocumentPanel'] fieldset:has(.f28-gallery-wide) [class*='FormCell']:empty {
+  display: none;
+}
+[data-f28-studio] [class*='FormContainer']:has(.f28-gallery-wide),
+[data-f28-studio] [class*='RootWrapper']:has(.f28-gallery-wide) {
+  max-width: none !important;
+  width: 100% !important;
+  margin-inline: 0 !important;
+}
+[data-f28-studio] [class*='FormRowContainer']:has(.f28-gallery-wide) {
+  display: block !important;
+}
+[data-f28-studio] [class*='FormRowContainer']:has(.f28-gallery-wide) > [class*='FormCell']:empty {
+  display: none !important;
+}
+[data-f28-studio] [class*='FormCell']:has(.f28-gallery-wide) {
+  grid-column: 1 / -1 !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+[data-f28-studio] [class*='ColumnarGrid']:has(> .f28-gallery-wide) {
+  display: block !important;
+}
+[data-f28-studio] .f28-gallery-wide {
+  width: 100%;
+  max-width: none;
+}
+[data-f28-studio] [data-ui='DocumentPanel'] .f28-gallery-wide {
+  padding-right: 0;
+}
+
+@media (min-width: 720px) {
+  [data-f28-studio] [data-ui='Dialog'] [data-ui='DialogCard'] {
+    max-width: min(1120px, calc(100vw - 40px));
+    width: 100%;
+  }
+}
+
+/* ── Image tiles (DraggableImageGrid) ───────────────────────────────────── */
+/* Edge-to-edge, 2px apart — the same gapless rhythm as the site's galleries. */
+[data-f28-studio] .f28-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--cols-sm, 1), minmax(0, 1fr));
+  gap: 2px;
+  width: 100%;
+  max-width: 100%;
+}
+@media (min-width: 640px) {
+  [data-f28-studio] .f28-tile-grid {
+    grid-template-columns: repeat(var(--cols-md, 3), minmax(0, 1fr));
+  }
+}
+@media (min-width: 1024px) {
+  [data-f28-studio] .f28-tile-grid {
+    grid-template-columns: repeat(var(--cols-lg, 5), minmax(0, 1fr));
+  }
+}
+
+[data-f28-studio] .f28-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  background: var(--f28-bg-elev);
+  /* Off-screen tiles skip layout and paint — long galleries stay light */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 240px;
+}
+[data-f28-studio] .f28-tile.is-dragging {
+  content-visibility: visible;
+  outline: 1px solid var(--f28-accent);
+}
+[data-f28-studio] .f28-tile.is-selected {
+  outline: 1px solid var(--f28-accent);
+  outline-offset: -1px;
+}
+
+[data-f28-studio] .f28-tile__media {
+  position: relative;
+  display: block;
+  height: var(--f28-tile-h, 172px);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+[data-f28-studio] .f28-tile--editable .f28-tile__media {
+  cursor: pointer;
+}
+[data-f28-studio] .f28-tile__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  transition: transform 0.35s var(--f28-ease);
+}
+[data-f28-studio] .f28-tile--editable:hover .f28-tile__img {
+  transform: scale(1.03);
+}
+[data-f28-studio] .f28-tile__spinner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+/* Mono index, bottom-left like the site's credit line — solid chip, no gradient */
+[data-f28-studio] .f28-tile__index {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 2px 8px;
+  font: 500 11px/1.6 var(--f28-font-mono);
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+  pointer-events: none;
+}
+[data-f28-studio] .f28-tile__edit {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font: 500 11px/1.6 var(--f28-font-sans);
+  color: #000;
+  background: var(--f28-accent);
+  opacity: 0;
+  transition: opacity var(--f28-dur) ease;
+  pointer-events: none;
+}
+[data-f28-studio] .f28-tile--editable:hover .f28-tile__edit,
+[data-f28-studio] .f28-tile--editable:focus-within .f28-tile__edit {
+  opacity: 1;
+}
+
+/* Control bar: top of the image, shown on hover / focus / touch */
+[data-f28-studio] .f28-tile__bar {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  right: 6px;
+  display: flex;
+  gap: 4px;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity var(--f28-dur) ease;
+}
+[data-f28-studio] .f28-tile:hover .f28-tile__bar,
+[data-f28-studio] .f28-tile:focus-within .f28-tile__bar,
+[data-f28-studio] .f28-tile.is-dragging .f28-tile__bar {
+  opacity: 1;
+}
+@media (hover: none) {
+  [data-f28-studio] .f28-tile__bar {
+    opacity: 1;
+  }
+}
+[data-f28-studio] .f28-tile__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  margin: 0;
+  font: 600 12px/1 var(--f28-font-sans);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid var(--f28-line-strong);
+  border-radius: 0;
+  cursor: pointer;
+  transition: background-color var(--f28-dur) ease, border-color var(--f28-dur) ease;
+}
+@media (pointer: coarse) {
+  [data-f28-studio] .f28-tile__btn {
+    min-width: 44px;
+    height: 44px;
+  }
+}
+[data-f28-studio] .f28-tile__btn svg {
+  width: 16px;
+  height: 16px;
+}
+[data-f28-studio] .f28-tile__btn:hover:not(:disabled) {
+  background: #fff;
+  color: #000;
+}
+[data-f28-studio] .f28-tile__btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+/* Remove sits at the right edge */
+[data-f28-studio] .f28-tile__btn--danger {
+  margin-left: auto;
+}
+[data-f28-studio] .f28-tile__btn--danger:hover:not(:disabled),
+[data-f28-studio] .f28-tile__btn--danger.is-armed {
+  background: #d8503e;
+  border-color: #d8503e;
+  color: #fff;
+}
+
+[data-f28-studio] .f28-tile__foot {
+  padding: 8px;
+  border-top: 1px solid var(--f28-line);
+}
+[data-f28-studio] .f28-tile__foot:empty {
+  display: none;
+}
+[data-f28-studio] .f28-tile__alt {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  font: 400 12px/1.4 var(--f28-font-sans);
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--f28-line);
+  border-radius: 0;
+}
+[data-f28-studio] .f28-tile__alt:hover {
+  border-color: var(--f28-line-strong);
+}
+
+/* ── Upload zone + progress ─────────────────────────────────────────────── */
+[data-f28-studio] .f28-dropzone {
+  padding: 24px 16px;
+  border: 1px dashed var(--f28-line-strong);
+  cursor: pointer;
+  transition: border-color var(--f28-dur) ease, background-color var(--f28-dur) ease;
+}
+[data-f28-studio] .f28-dropzone:hover,
+[data-f28-studio] .f28-dropzone.is-over {
+  border-color: var(--f28-accent);
+  border-style: solid;
+  background: rgba(255, 255, 255, 0.03);
+}
+[data-f28-studio] .f28-dropzone.is-busy {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+[data-f28-studio] .f28-upload-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--f28-line);
+}
+[data-f28-studio] .f28-upload-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--f28-line);
+  font: 400 12px/1.4 var(--f28-font-mono);
+}
+[data-f28-studio] .f28-upload-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-f28-studio] .f28-upload-row__bar {
+  height: 2px;
+  background: var(--f28-line);
+}
+[data-f28-studio] .f28-upload-row__bar > span {
+  display: block;
+  height: 100%;
+  background: var(--f28-accent);
+  transition: width 0.2s linear;
+}
+[data-f28-studio] .f28-upload-row__state {
+  text-align: right;
+  opacity: 0.7;
+}
+[data-f28-studio] .f28-upload-row.is-error {
+  color: #ff8b7a;
+}
+[data-f28-studio] .f28-upload-row.is-error .f28-upload-row__bar > span {
+  background: #d8503e;
+}
+
+/* ── Overview ───────────────────────────────────────────────────────────── */
+[data-f28-studio] .f28-dash {
+  width: 100%;
+}
+[data-f28-studio] .f28-dash-inner {
+  max-width: 1280px;
+  margin-inline: auto;
+  width: 100%;
+}
+[data-f28-studio] .f28-dash-head {
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--f28-line);
+}
+[data-f28-studio] .f28-dash h1 {
+  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  line-height: 1.02;
+  margin: 0;
+}
+
+/* Cards, lists, strips: square corners, hairlines, no shadows */
+[data-f28-studio] .f28-dash [data-ui='Card'] {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+[data-f28-studio] .f28-dash-section-label {
+  font-family: var(--f28-font-mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 11px !important;
+  opacity: 0.7;
+}
+
+/* Stats: one hairline grid, big mono numerals */
+[data-f28-studio] .f28-dash-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  border-top: 1px solid var(--f28-line);
+  border-left: 1px solid var(--f28-line);
+}
+[data-f28-studio] .f28-dash-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: 40px 32px;
+  align-items: start;
+}
+
+[data-f28-studio] .f28-dash-live {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #3aa76d;
+  flex-shrink: 0;
+}
+[data-f28-studio] .f28-dash-live.is-error {
+  background: #d8503e;
+}
+
+[data-f28-studio] .f28-dash-stat {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  background: transparent !important;
+  border: 0 !important;
+  border-right: 1px solid var(--f28-line) !important;
+  border-bottom: 1px solid var(--f28-line) !important;
+  transition: background-color var(--f28-dur) ease;
+}
+[data-f28-studio] .f28-dash-stat:hover {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+[data-f28-studio] .f28-dash-stat__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.7);
+  flex-shrink: 0;
+}
+[data-f28-studio] .f28-dash-num {
+  letter-spacing: -0.03em;
+  font-size: 2.5rem !important;
+  line-height: 1 !important;
+}
+
+[data-f28-studio] .f28-dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+[data-f28-studio] .f28-dash-list > li + li {
+  border-top: 1px solid var(--f28-line);
+}
+[data-f28-studio] .f28-dash-row {
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--f28-dur) ease;
+}
+[data-f28-studio] .f28-dash-row:hover,
+[data-f28-studio] .f28-dash-page:hover {
+  background: rgba(255, 255, 255, 0.04) !important;
+}
+[data-f28-studio] .f28-dash-thumb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.5);
+}
+[data-f28-studio] .f28-dash-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+[data-f28-studio] .f28-dash-issue__icon--caution {
+  color: #d9a441;
+}
+[data-f28-studio] .f28-dash-issue__icon--primary {
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Home showcase: gapless strip */
+[data-f28-studio] .f28-dash-strip {
+  display: grid;
+  grid-template-columns: repeat(var(--slots, 6), minmax(0, 1fr));
+  gap: 2px;
+  overflow: hidden;
+}
+@media (max-width: 720px) {
+  [data-f28-studio] .f28-dash-strip {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+[data-f28-studio] .f28-dash-strip__item,
+[data-f28-studio] .f28-dash-strip__empty {
+  position: relative;
+  margin: 0;
+  aspect-ratio: 4 / 5;
+  background: rgba(255, 255, 255, 0.04);
+}
+[data-f28-studio] .f28-dash-strip__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+[data-f28-studio] .f28-dash-strip__num {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  padding: 1px 6px;
+  font: 500 10px/1.6 var(--f28-font-mono);
+  color: #fff;
+  background: rgba(0, 0, 0, 0.72);
+}
+[data-f28-studio] .f28-dash-strip__empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--f28-line-strong);
+  color: rgba(255, 255, 255, 0.55);
+  font-size: 20px;
+  cursor: pointer;
+  background: transparent;
+}
+[data-f28-studio] .f28-dash-strip__empty:hover {
+  color: #fff;
+  border-color: var(--f28-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-f28-studio] .f28-tile__img,
+  [data-f28-studio] .f28-tile__bar,
+  [data-f28-studio] .f28-tile__edit,
+  [data-f28-studio] .f28-tile__btn,
+  [data-f28-studio] .f28-dropzone,
+  [data-f28-studio] .f28-upload-row__bar > span,
+  [data-f28-studio] .f28-dash-stat,
+  [data-f28-studio] .f28-dash-row {
+    transition: none;
+  }
+  [data-f28-studio] .f28-tile--editable:hover .f28-tile__img {
+    transform: none;
+  }
 }

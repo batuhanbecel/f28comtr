@@ -1,8 +1,8 @@
 'use client';
 
-import { ImageIcon, UploadIcon } from '@sanity/icons';
+import { ImageIcon } from '@sanity/icons';
 import { Card, Flex, Spinner, Stack, Text, useToast } from '@sanity/ui';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useClient } from 'sanity';
 import { useRouter } from 'sanity/router';
 import { randomKey } from '@sanity/util/content';
@@ -12,6 +12,7 @@ import { F28_GALLERY_COLUMNS_WIDE, F28_GALLERY_THUMB_HEIGHT_WIDE } from '../lib/
 import { imagePreviewUrl } from '../lib/imagePreview';
 import { orderRankBefore, orderRankBetween } from '../lib/lexorank';
 import { DraggableImageGrid, reorderArray } from './DraggableImageGrid';
+import { ImageUploadZone, useAssetUploads } from './ImageUploadZone';
 import { AiPortfolioTagEditor, type AiTagOption } from './AiPortfolioTagEditor';
 
 interface AiPortfolioRow {
@@ -34,15 +35,14 @@ export function AiPortfolioGalleryDesk() {
   const client = useClient({ apiVersion });
   const router = useRouter();
   const toast = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const { upload, items: uploads, busy: uploading } = useAssetUploads();
   const [rows, setRows] = useState<AiPortfolioRow[]>([]);
   const [allTags, setAllTags] = useState<AiTagOption[]>([]);
   const [loading, setLoading] = useState(true);
-  const [uploading, setUploading] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  // Only the first load shows a spinner; later refreshes swap data in place (no grid flash).
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const [data, tags] = await Promise.all([
         client.fetch<AiPortfolioRow[]>(QUERY),
@@ -127,46 +127,50 @@ export function AiPortfolioGalleryDesk() {
     [router, rows],
   );
 
-  const handleUpload = useCallback(
-    async (files: FileList | null) => {
-      if (!files?.length) return;
-      setUploading(true);
+  const handleFiles = useCallback(
+    async (files: File[]) => {
       try {
-        let currentFirstRank = rows.length > 0 ? rows[0]?.orderRank : null;
+        const assetIds = await upload(files);
+        // Files keep the chosen order: rank backwards so the first file ends up first
+        const tx = client.transaction();
+        let rank: string | null = rows[0]?.orderRank ?? null;
+        let created = 0;
         let lastId: string | null = null;
-        for (const file of Array.from(files)) {
-          if (!file.type.startsWith('image/')) continue;
-          const asset = await client.assets.upload('image', file, { filename: file.name });
-          const nextRank = orderRankBefore(currentFirstRank);
-          const created = await client.create({
+        for (let i = assetIds.length - 1; i >= 0; i--) {
+          const assetId = assetIds[i];
+          if (!assetId) continue;
+          rank = orderRankBefore(rank);
+          const id = randomKey(16);
+          tx.create({
+            _id: id,
             _type: 'aiPortfolioItem',
-            image: {
-              _type: 'image',
-              asset: { _type: 'reference', _ref: asset._id },
-            },
-            orderRank: nextRank,
+            image: { _type: 'image', asset: { _type: 'reference', _ref: assetId } },
+            orderRank: rank,
           });
-          lastId = created._id;
-          currentFirstRank = nextRank;
+          created += 1;
+          lastId = id;
         }
+        if (created === 0) {
+          toast.push({ status: 'error', title: 'Görsel yüklenemedi', closable: true });
+          return;
+        }
+        await tx.commit();
         await load();
-        if (lastId) {
+        // One file: open its editor; several: stay on the grid
+        if (created === 1 && lastId) {
           setSelectedId(lastId);
           router.navigateIntent('edit', { id: lastId, type: 'aiPortfolioItem' });
         }
-        toast.push({ status: 'success', title: 'Görseller eklendi' });
+        toast.push({ status: 'success', title: created + ' görsel eklendi' });
       } catch (e) {
         toast.push({
           status: 'error',
           title: 'Yükleme başarısız',
           description: e instanceof Error ? e.message : undefined,
         });
-      } finally {
-        setUploading(false);
-        if (fileRef.current) fileRef.current.value = '';
       }
     },
-    [client, load, router, rows, toast],
+    [client, load, router, rows, toast, upload],
   );
 
   const removeAt = useCallback(
@@ -202,7 +206,8 @@ export function AiPortfolioGalleryDesk() {
       setRows(reordered);
       try {
         await client.patch(moved._id).set({ orderRank: newRank }).commit();
-        await load();
+        // Keep the optimistic order; only record the new rank locally
+        setRows((prev) => prev.map((r) => (r._id === moved._id ? { ...r, orderRank: newRank } : r)));
       } catch (e) {
         await load();
         toast.push({
@@ -248,42 +253,13 @@ export function AiPortfolioGalleryDesk() {
         </Text>
       </Stack>
 
-      <Card
-        padding={4}
-        radius={2}
-        tone="transparent"
-        border
-        style={{
-          borderStyle: 'dashed',
-          cursor: uploading ? 'wait' : 'pointer',
-        }}
-        onClick={() => !uploading && fileRef.current?.click()}
-      >
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          disabled={uploading}
-          onChange={(e) => void handleUpload(e.target.files)}
-        />
-        <Flex align="center" justify="center" gap={3} direction="column">
-          {uploading ? (
-            <Spinner muted />
-          ) : (
-            <UploadIcon style={{ fontSize: 28, opacity: 0.7 }} />
-          )}
-          <Stack space={2} style={{ textAlign: 'center' }}>
-            <Text size={2} weight="semibold">
-              Portfolyo görseli ekle
-            </Text>
-            <Text size={1} muted>
-              Tıklayın — birden fazla görsel seçebilirsiniz
-            </Text>
-          </Stack>
-        </Flex>
-      </Card>
+      <ImageUploadZone
+        title="Portfolyo görseli ekle"
+        hint="Sürükleyip bırakın ya da tıklayın — en başa eklenir"
+        items={uploads}
+        busy={uploading}
+        onFiles={(files) => void handleFiles(files)}
+      />
 
       {loading ? (
         <Flex justify="center" padding={5}>
@@ -300,7 +276,7 @@ export function AiPortfolioGalleryDesk() {
         </Card>
       ) : (
         <>
-          <Text size={1} muted>
+          <Text size={1} muted className="f28-mono">
             {rows.length} görsel
           </Text>
           <DraggableImageGrid

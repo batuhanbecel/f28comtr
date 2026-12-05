@@ -11,6 +11,7 @@ import {
   DesktopIcon,
   EarthGlobeIcon,
   ControlsIcon,
+  ArchiveIcon,
   TagIcon,
   DashboardIcon,
   DocumentIcon,
@@ -27,11 +28,17 @@ const SINGLETONS = new Set([
   'contactPageCopy',
 ]);
 
+/** Legacy single-document gallery — kept as a read-only archive, never offered for creation. */
+const LEGACY_TYPES = new Set(['aiPoweredCollection']);
+
+const singleDoc = (S: Parameters<StructureResolver>[0], type: string, title: string) =>
+  S.document().schemaType(type).documentId(type).title(title);
+
 /**
- * Desk order follows the site: overview, the home page (edited most), then
- * artists, production, AI, the other pages, media and SEO. List ids are
- * stable — the overview links to them (`sanatcilar`, `projeler`,
- * `ai-powered;ai-portfolyo`, `seo`).
+ * Desk order follows the site: overview, home, the AI works (drag-sortable,
+ * one document each), AI portfolio, artists, production, page copy, media,
+ * SEO — and the legacy archive last. List ids are stable — the overview links
+ * to them (`sanatcilar`, `projeler`, `ai-powered;ai-portfolyo`, `seo`).
  */
 export const structure: StructureResolver = (S, context) =>
   S.list()
@@ -55,47 +62,28 @@ export const structure: StructureResolver = (S, context) =>
             .title('Anasayfa'),
         ),
 
-      S.divider().title('İçerik'),
+      S.divider(),
 
       orderableDocumentListDeskItem({
-        type: 'photographer',
-        id: 'sanatcilar',
-        title: 'Fotoğrafçılar & Retoucherlar',
-        icon: UsersIcon,
-        S,
-        context,
-      }),
-
-      orderableDocumentListDeskItem({
-        type: 'productionProject',
-        id: 'projeler',
-        title: 'Prodüksiyon Projeleri',
-        icon: CaseIcon,
+        type: 'aiWork',
+        id: 'ai-calismalar',
+        title: 'AI Çalışmalar',
+        icon: RobotIcon,
         S,
         context,
       }),
 
       S.listItem()
         .id('ai-powered')
-        .title('AI Powered')
-        .icon(RobotIcon)
+        .title('AI Portfolyo')
+        .icon(ImagesIcon)
         .child(
           S.list()
-            .title('AI Powered')
+            .title('AI Portfolyo')
             .items([
               S.listItem()
-                .id('ai-calismalar')
-                .title('Çalışma Galerisi')
-                .icon(ControlsIcon)
-                .child(
-                  S.document()
-                    .schemaType('aiPoweredCollection')
-                    .documentId('aiPoweredCollection')
-                    .title('AI Powered Çalışmalar'),
-                ),
-              S.listItem()
                 .id('ai-portfolyo')
-                .title('Portfolyo Görselleri')
+                .title('Görseller')
                 .icon(ImagesIcon)
                 .child(
                   S.component()
@@ -105,52 +93,55 @@ export const structure: StructureResolver = (S, context) =>
                 ),
               S.listItem()
                 .id('ai-etiketler')
-                .title('Etiket Tanımları')
+                .title('Etiketler')
                 .icon(TagIcon)
                 .child(S.documentTypeList('aiTag').title('AI Portfolyo Etiketleri')),
             ]),
         ),
 
-      S.divider().title('Sayfalar & Site'),
+      orderableDocumentListDeskItem({
+        type: 'photographer',
+        id: 'sanatcilar',
+        title: 'Sanatçılar',
+        icon: UsersIcon,
+        S,
+        context,
+      }),
+
+      orderableDocumentListDeskItem({
+        type: 'productionProject',
+        id: 'projeler',
+        title: 'Prodüksiyon İşleri',
+        icon: CaseIcon,
+        S,
+        context,
+      }),
+
+      S.divider(),
 
       S.listItem()
         .id('sayfalar')
-        .title('Diğer Sayfalar')
+        .title('Sayfa Metinleri')
         .icon(DocumentIcon)
         .child(
           S.list()
-            .title('Diğer Sayfalar')
+            .title('Sayfa Metinleri')
             .items([
               S.listItem()
                 .id('production')
-                .title('Production Sayfası')
+                .title('Prodüksiyon')
                 .icon(DesktopIcon)
-                .child(
-                  S.document()
-                    .schemaType('productionPageCopy')
-                    .documentId('productionPageCopy')
-                    .title('Production Sayfası'),
-                ),
+                .child(singleDoc(S, 'productionPageCopy', 'Prodüksiyon Sayfası')),
               S.listItem()
                 .id('ai-powered-sayfasi')
-                .title('AI Powered Sayfası')
+                .title('AI Powered')
                 .icon(RobotIcon)
-                .child(
-                  S.document()
-                    .schemaType('aiPoweredPageCopy')
-                    .documentId('aiPoweredPageCopy')
-                    .title('AI Powered Sayfası'),
-                ),
+                .child(singleDoc(S, 'aiPoweredPageCopy', 'AI Powered Sayfası')),
               S.listItem()
                 .id('iletisim')
-                .title('İletişim Sayfası')
+                .title('İletişim')
                 .icon(EnvelopeIcon)
-                .child(
-                  S.document()
-                    .schemaType('contactPageCopy')
-                    .documentId('contactPageCopy')
-                    .title('İletişim Sayfası'),
-                ),
+                .child(singleDoc(S, 'contactPageCopy', 'İletişim Sayfası')),
             ]),
         ),
 
@@ -158,18 +149,34 @@ export const structure: StructureResolver = (S, context) =>
         .id('site-gorselleri')
         .title('Site Görselleri & Logolar')
         .icon(ImageIcon)
-        .child(
-          S.document()
-            .schemaType('siteAssets')
-            .documentId('siteAssets')
-            .title('Site Görselleri & Logolar'),
-        ),
+        .child(singleDoc(S, 'siteAssets', 'Site Görselleri & Logolar')),
 
       S.listItem()
         .id('seo')
-        .title('SEO Düzenlemeleri')
+        .title('SEO')
         .icon(EarthGlobeIcon)
         .child(S.documentTypeList('seoOverride').title('SEO Düzenlemeleri')),
+
+      S.divider(),
+
+      S.listItem()
+        .id('arsiv')
+        .title('Arşiv')
+        .icon(ArchiveIcon)
+        .child(
+          S.list()
+            .title('Arşiv')
+            .items([
+              S.listItem()
+                .id('ai-calisma-arsivi')
+                .title('Eski AI çalışma listesi')
+                .icon(ControlsIcon)
+                .child(singleDoc(S, 'aiPoweredCollection', 'Eski AI çalışma listesi (arşiv)')),
+            ]),
+        ),
     ]);
 
 export const isSingleton = (type: string): boolean => SINGLETONS.has(type);
+
+/** Types that exist only as an archive: hidden from every "create new" menu. */
+export const isLegacyType = (type: string): boolean => LEGACY_TYPES.has(type);

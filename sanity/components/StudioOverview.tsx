@@ -35,7 +35,7 @@ type ImageLike = { asset?: { _ref?: string } } | null | undefined;
 const WATCHED_TYPES = [
   'photographer',
   'productionProject',
-  'aiPoweredCollection',
+  'aiWork',
   'aiPortfolioItem',
   'aiTag',
   'homeV2PageCopy',
@@ -49,7 +49,7 @@ const WATCHED_TYPES = [
 const TYPE_LABELS: Record<string, string> = {
   photographer: 'Sanatçı',
   productionProject: 'Prodüksiyon projesi',
-  aiPoweredCollection: 'AI çalışmalar',
+  aiWork: 'AI çalışma',
   aiPortfolioItem: 'AI portfolyo görseli',
   aiTag: 'AI etiketi',
   homeV2PageCopy: 'Anasayfa',
@@ -67,7 +67,7 @@ const PUBLISHED = `!(_id in path("drafts.**"))`;
 /** Readable title for any watched document (used in drafts + recent lists). */
 const DOC_TITLE = `select(
   _type == "photographer" => fullName,
-  _type == "productionProject" => coalesce(brand + " — " + title, brand, title),
+  _type in ["productionProject", "aiWork"] => coalesce(brand + " — " + title, brand, title),
   _type == "aiPortfolioItem" => image.asset->originalFilename,
   _type == "aiTag" => coalesce(tr, en),
   _type == "seoOverride" => "SEO · " + pageKey,
@@ -76,7 +76,7 @@ const DOC_TITLE = `select(
 
 const DOC_MEDIA = `select(
   _type == "photographer" => preview,
-  _type == "productionProject" => images[0],
+  _type in ["productionProject", "aiWork"] => images[0],
   _type == "aiPortfolioItem" => image,
   null
 )`;
@@ -86,9 +86,9 @@ const OVERVIEW_QUERY = `{
     "photographers": count(*[_type == "photographer" && ${hasRoleFilter('PHOTOGRAPHER')} && ${PUBLISHED}]),
     "retouchers": count(*[_type == "photographer" && ${hasRoleFilter('RETOUCHER')} && ${PUBLISHED}]),
     "aiArtists": count(*[_type == "photographer" && ${hasRoleFilter('AI_ARTIST')} && ${PUBLISHED}]),
-    "portfolioImages": count(*[_type == "photographer" && ${PUBLISHED}].portfolioImages[]),
+    "portfolioImages": math::sum(*[_type == "photographer" && ${PUBLISHED}]{ "n": count(portfolioImages) }.n),
     "projects": count(*[_type == "productionProject" && ${PUBLISHED}]),
-    "aiWorks": coalesce(count(*[_id == "aiPoweredCollection"][0].works), 0),
+    "aiWorks": count(*[_type == "aiWork" && ${PUBLISHED}]),
     "aiPortfolio": count(*[_type == "aiPortfolioItem" && ${PUBLISHED}]),
     "aiTags": count(*[_type == "aiTag" && ${PUBLISHED}]),
     "clientLogos": coalesce(count(*[_id == "siteAssets"][0].logos.clients), 0),
@@ -115,7 +115,9 @@ const OVERVIEW_QUERY = `{
     "noPortfolio": *[_type == "photographer" && ${PUBLISHED} && !(count(portfolioImages) > 0)]{ _id, _type, "title": fullName },
     "projectNoImages": *[_type == "productionProject" && ${PUBLISHED} && !(count(images) > 0)]{ _id, _type, "title": coalesce(brand, title) },
     "projectNoAlt": *[_type == "productionProject" && ${PUBLISHED} && !(length(imageAlt) > 0)]{ _id, _type, "title": coalesce(brand, title) },
-    "aiWorkNoAlt": *[_id == "aiPoweredCollection"][0].works[!(length(imageAlt) > 0)]{ "_id": _key, "title": brand },
+    "aiWorkNoAlt": *[_type == "aiWork" && ${PUBLISHED} && !(length(imageAlt) > 0)]{ _id, _type, "title": coalesce(brand, title) },
+    "aiWorkNoSlug": *[_type == "aiWork" && ${PUBLISHED} && !defined(slug.current)]{ _id, _type, "title": coalesce(brand, title) },
+    "aiWorkNoImages": *[_type == "aiWork" && ${PUBLISHED} && !(count(images) > 0) && !defined(image.asset)]{ _id, _type, "title": coalesce(brand, title) },
     "aiUntagged": count(*[_type == "aiPortfolioItem" && ${PUBLISHED} && !(count(tags) > 0)])
   }
 }`;
@@ -160,7 +162,9 @@ interface OverviewData {
     noPortfolio: IssueDoc[];
     projectNoImages: IssueDoc[];
     projectNoAlt: IssueDoc[];
-    aiWorkNoAlt: IssueDoc[] | null;
+    aiWorkNoAlt: IssueDoc[];
+    aiWorkNoSlug: IssueDoc[];
+    aiWorkNoImages: IssueDoc[];
     aiUntagged: number;
   };
 }
@@ -231,7 +235,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   homeV2PageCopy: <HomeIcon />,
   productionPageCopy: <DesktopIcon />,
   aiPoweredPageCopy: <RobotIcon />,
-  aiPoweredCollection: <RobotIcon />,
+  aiWork: <RobotIcon />,
   contactPageCopy: <EnvelopeIcon />,
   seoOverride: <EarthGlobeIcon />,
   photographer: <UsersIcon />,
@@ -239,12 +243,12 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
 };
 
 function Thumb({ source, type, size = 40 }: { source: ImageLike; type?: string; size?: number }) {
-  const src = imagePreviewUrl(source ?? undefined, size * 2, size * 2);
+  const src = imagePreviewUrl(source ?? undefined, size, size);
   return (
     <span className="f28-dash-thumb" style={{ width: size, height: size }}>
       {src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" />
+        <img src={src} alt="" loading="lazy" decoding="async" />
       ) : (
         (type && TYPE_ICONS[type]) ?? <ImageIcon />
       )}
@@ -423,9 +427,7 @@ function HealthPanel({ issues, nav, loading }: { issues: Issue[]; nav: Nav; load
                           fontSize={1}
                           padding={2}
                           text={d.title ? (d._type === 'photographer' ? toNameCase(d.title) : d.title) : 'İsimsiz'}
-                          onClick={() =>
-                            d._type ? nav.edit(d._id, d._type) : nav.edit('aiPoweredCollection', 'aiPoweredCollection')
-                          }
+                          onClick={() => d._type && nav.edit(d._id, d._type)}
                         />
                       ))}
                       {issue.docs.length > 6 ? (
@@ -478,12 +480,12 @@ function ShowcaseStrip({
       </Flex>
       <div className="f28-dash-strip" style={{ '--slots': slots } as React.CSSProperties}>
         {images.map((img, i) => {
-          const src = imagePreviewUrl(img.image ?? undefined, 320, 400);
+          const src = imagePreviewUrl(img.image ?? undefined, 160, 200);
           return (
             <figure key={img.key} className="f28-dash-strip__item" title={img.label}>
               {src ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={src} alt={img.label ?? ''} />
+                <img src={src} alt={img.label ?? ""} loading="lazy" decoding="async" />
               ) : null}
               <span className="f28-dash-strip__num">{String(i + 1).padStart(2, '0')}</span>
             </figure>
@@ -578,8 +580,8 @@ export function StudioOverview() {
       icon: <RobotIcon />,
       value: counts?.aiWorks ?? 0,
       label: 'AI çalışma',
-      note: '/ai-powered galerisinde',
-      onClick: () => nav.edit('aiPoweredCollection', 'aiPoweredCollection'),
+      note: '/ai-powered sayfasında',
+      onClick: () => nav.pane('ai-calismalar'),
     },
     {
       icon: <ImagesIcon />,
@@ -617,7 +619,11 @@ export function StudioOverview() {
       list.push({ key: 'portfolio', tone: 'caution', title: `${h.noPortfolio.length} sanatçının portfolyosu boş`, detail: 'Sanatçı sayfasında gösterilecek görsel yok.', docs: h.noPortfolio });
     if (h.projectNoImages.length)
       list.push({ key: 'proj-img', tone: 'caution', title: `${h.projectNoImages.length} projede görsel yok`, detail: 'Görselsiz projeler /production sayfasında görünmez.', docs: h.projectNoImages });
-    const aiNoAlt = h.aiWorkNoAlt ?? [];
+    const aiNoAlt = h.aiWorkNoAlt;
+    if (h.aiWorkNoImages.length)
+      list.push({ key: 'ai-img', tone: 'caution', title: `${h.aiWorkNoImages.length} AI çalışmada görsel yok`, detail: 'Görselsiz çalışmalar /ai-powered sayfasında görünmez.', docs: h.aiWorkNoImages });
+    if (h.aiWorkNoSlug.length)
+      list.push({ key: 'ai-slug', tone: 'caution', title: `${h.aiWorkNoSlug.length} AI çalışmada adres (slug) yok`, detail: 'Adresi olmayan çalışmanın detay sayfası açılmaz. Adres alanında Oluştur düğmesine basın.', docs: h.aiWorkNoSlug });
     if (aiNoAlt.length || h.projectNoAlt.length)
       list.push({
         key: 'alt',
@@ -716,7 +722,7 @@ export function StudioOverview() {
                   <MenuItem icon={UsersIcon} text="Sanatçı" onClick={() => nav.create('photographer')} />
                   <MenuItem icon={CaseIcon} text="Prodüksiyon projesi" onClick={() => nav.create('productionProject')} />
                   <MenuItem icon={ImagesIcon} text="AI portfolyo görselleri" onClick={() => nav.pane('ai-powered;ai-portfolyo')} />
-                  <MenuItem icon={RobotIcon} text="AI çalışma" onClick={() => nav.edit('aiPoweredCollection', 'aiPoweredCollection')} />
+                  <MenuItem icon={RobotIcon} text="AI çalışma" onClick={() => nav.create('aiWork')} />
                   <MenuItem icon={EarthGlobeIcon} text="SEO düzenlemesi" onClick={() => nav.create('seoOverride')} />
                 </Menu>
               }

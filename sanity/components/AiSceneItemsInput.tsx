@@ -147,7 +147,7 @@ function AiPortfolioPicker({ onClose, onPick, used, max }: AiPortfolioPickerProp
         ) : (
           <Grid columns={[2, 3, 4]} gap={2}>
             {rows.map((row) => {
-              const thumb = imagePreviewUrl(row.image as never, 360, 360);
+              const thumb = imagePreviewUrl(row.image as never, 180, 180);
               const isSelected = selected.includes(row._id);
               const isUsed = used.includes(row._id);
               return (
@@ -167,6 +167,8 @@ function AiPortfolioPicker({ onClose, onPick, used, max }: AiPortfolioPickerProp
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={thumb}
+                        loading="lazy"
+                        decoding="async"
                         alt=""
                         style={{
                           width: '100%',

@@ -163,7 +163,7 @@ export function PhotographerImagePicker({
           photographers ? (
             <Grid columns={[2, 3, 4]} gap={3}>
               {photographers.map((p) => {
-                const thumb = imagePreviewUrl(p.preview, 300, 400);
+                const thumb = imagePreviewUrl(p.preview, 150, 200);
                 return (
                   <Card
                     key={p._id}
@@ -178,7 +178,7 @@ export function PhotographerImagePicker({
                       <div style={{ aspectRatio: '3 / 4', background: 'var(--card-muted-bg-color)', overflow: 'hidden' }}>
                         {thumb ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={thumb} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                          <img src={thumb} alt="" loading="lazy" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
                         ) : null}
                       </div>
                       <Text size={1} weight="semibold">
@@ -227,7 +227,7 @@ export function PhotographerImagePicker({
             ) : (
               <Grid columns={[2, 3, 4]} gap={2}>
                 {images.map((img) => {
-                  const thumb = imagePreviewUrl(img, 360, 360);
+                  const thumb = imagePreviewUrl(img, 180, 180);
                   const isSelected = selected.includes(img._key);
                   const isUsed = usedAssetRefs.includes(img.asset?._ref ?? '');
                   return (
@@ -246,6 +246,8 @@ export function PhotographerImagePicker({
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={thumb}
+                            loading="lazy"
+                            decoding="async"
                             alt=""
                             style={{
                               width: '100%',

@@ -1,12 +1,12 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseHero, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { WorkStrip } from '@/components/gallery/WorkStrip';
+import { formatRoles } from '@/lib/artistRoles';
 import { Footer } from '@/components/Footer';
 import { getAiPoweredWorks, getPageCopy } from '@/lib/cms';
-import type { CreditPerson } from '@/lib/aiPoweredWorks';
 import { getServerLang } from '@/lib/serverLang';
 import { absoluteUrl } from '@/lib/siteUrl';
 
@@ -71,9 +71,9 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           prevProject: 'Önceki proje',
           nextProject: 'Sonraki proje',
           projectNav: 'Çalışmalar arası gezinme',
-          photographers: 'Fotoğraf',
-          aiArtists: 'AI sanatçıları',
-          retouchers: 'Rötuş',
+          more: 'Diğer işler',
+          moreLabel: 'Seçki',
+          imageIndex: 'Görsel',
         }
       : {
           agency: 'Agency',
@@ -85,10 +85,16 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           prevProject: 'Previous project',
           nextProject: 'Next project',
           projectNav: 'Work navigation',
-          photographers: 'Photography',
-          aiArtists: 'AI artists',
-          retouchers: 'Retouch',
+          more: 'More work',
+          moreLabel: 'Selection',
+          imageIndex: 'Image',
         };
+
+  const roleLabels =
+    lang === 'tr'
+      ? { PHOTOGRAPHER: 'Fotoğraf', RETOUCHER: 'Rötuş', AI_ARTIST: 'AI Artist' }
+      : { PHOTOGRAPHER: 'Photo', RETOUCHER: 'Retouch', AI_ARTIST: 'AI Artist' };
+  const roleLabel = (role: 'PHOTOGRAPHER' | 'RETOUCHER' | 'AI_ARTIST') => formatRoles([role], roleLabels);
 
   const credits = {
     photographers: work.credits?.photographers ?? [],
@@ -102,44 +108,74 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
   const prev = index > 0 ? listed[index - 1] : null;
   const next = listed.length > 1 ? listed[(index + 1) % listed.length] : null;
 
+  // Tags get their own .tag-list in the rail, so they are not repeated here
   const meta: CaseMetaItem[] = [
-    ...(work.agency ? [{ label: labels.agency, value: work.agency }] : []),
     ...(work.year ? [{ label: labels.year, value: String(work.year) }] : []),
+    ...(work.agency ? [{ label: labels.agency, value: work.agency }] : []),
     { label: labels.type, value: categoryLabel },
-    ...(work.tags?.length ? [{ label: labels.tags, value: work.tags.join(', ') }] : []),
-    ...(credits.photographers.length
-      ? [{ label: labels.photographers, value: <People people={credits.photographers} /> }]
+    ...(credits.aiArtists.length
+      ? [{ label: roleLabel('AI_ARTIST'), value: <CasePeople people={credits.aiArtists} /> }]
       : []),
-    ...(credits.aiArtists.length ? [{ label: labels.aiArtists, value: <People people={credits.aiArtists} /> }] : []),
-    ...(credits.retouchers.length ? [{ label: labels.retouchers, value: <People people={credits.retouchers} /> }] : []),
+    ...(credits.photographers.length
+      ? [{ label: roleLabel('PHOTOGRAPHER'), value: <CasePeople people={credits.photographers} /> }]
+      : []),
+    ...(credits.retouchers.length
+      ? [{ label: roleLabel('RETOUCHER'), value: <CasePeople people={credits.retouchers} /> }]
+      : []),
   ];
+
+  // Up to 6 other works, same category first
+  const others = listed
+    .filter((w) => w.slug !== slug && w.imageSrc)
+    .sort((a, b) => Number(b.category === work.category) - Number(a.category === work.category))
+    .slice(0, 6)
+    .map((w) => ({
+      href: `/ai-powered/works/${w.slug}`,
+      src: w.imageSrc,
+      alt: w.imageAlt || `${w.brand} — ${w.title}`,
+      title: w.title || w.brand,
+      meta: w.title ? w.brand : undefined,
+    }));
 
   return (
     <>
       <main className="min-h-screen bg-th-bg text-th-fg">
-        <CaseHero
-          back={{ href: '/ai-powered', label: labels.back }}
-          eyebrow={work.title ? work.brand : undefined}
-          title={work.title || work.brand}
-          description={work.description || undefined}
-          meta={meta}
-        >
-          {work.instagramUrl ? (
-            <a
-              href={work.instagramUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="g-link hover-line"
-            >
-              {labels.instagram} ↗
-            </a>
-          ) : null}
-        </CaseHero>
+        <CaseLayout>
+          <CaseRail
+            back={{ href: '/ai-powered', label: labels.back }}
+            eyebrow={work.title ? work.brand : undefined}
+            title={work.title || work.brand}
+            description={work.description || undefined}
+            meta={meta}
+            tags={work.tags}
+            imageCount={work.images.length}
+            imageIndexLabel={labels.imageIndex}
+          >
+            {work.instagramUrl ? (
+              <a
+                href={work.instagramUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="g-link hover-line"
+              >
+                {labels.instagram} ↗
+              </a>
+            ) : null}
+          </CaseRail>
 
-        <AiWorkGalleryColumn
-          workSlug={slug}
-          images={work.images}
-          imageAlt={work.imageAlt || `${work.brand} — ${work.title}`}
+          <AiWorkGalleryColumn
+            workSlug={slug}
+            images={work.images}
+            imageAlt={work.imageAlt || `${work.brand} — ${work.title}`}
+          />
+        </CaseLayout>
+
+        <WorkStrip
+          id="more-work"
+          label={labels.moreLabel}
+          title={labels.more}
+          items={others}
+          size="compact"
         />
 
         {next?.imageSrc ? (
@@ -161,25 +197,6 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
         ) : null}
       </main>
       <Footer />
-    </>
-  );
-}
-
-function People({ people }: { people: CreditPerson[] }) {
-  return (
-    <>
-      {people.map((p, i) => (
-        <span key={`${p.fullName}-${i}`}>
-          {i > 0 ? ', ' : null}
-          {p.slug ? (
-            <Link href={`/${p.slug}`} className="hover-line">
-              {p.fullName}
-            </Link>
-          ) : (
-            p.fullName
-          )}
-        </span>
-      ))}
     </>
   );
 }
