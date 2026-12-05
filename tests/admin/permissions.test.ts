@@ -39,25 +39,38 @@ const EDITOR_ONLY: Capability[] = [
   'trash.restore',
   'messages.view',
   'messages.manage',
+  'preview.share',
+  'media.replace',
 ];
-const ADMIN_ONLY: Capability[] = ['trash.purge', 'messages.delete', 'activity.view', 'users.manage'];
+const ADMIN_ONLY: Capability[] = [
+  'trash.purge',
+  'messages.delete',
+  'activity.view',
+  'users.manage',
+  'redirects.manage',
+  'health.view',
+  'cache.purge',
+  'backup.export',
+  'messages.export',
+];
+const OWNER_ONLY: Capability[] = ['backup.full'];
 
 const EXPECTED: Record<AdminRole, Set<Capability>> = {
-  owner: new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY]),
+  owner: new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY, ...OWNER_ONLY]),
   admin: new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY]),
   editor: new Set([...AUTHOR, ...EDITOR_ONLY]),
   author: new Set(AUTHOR),
 };
 
 describe('capability matrix', () => {
-  it('covers all 27 capabilities exactly once', () => {
-    expect(ALL_CAPABILITIES).toHaveLength(27);
-    expect(new Set(ALL_CAPABILITIES).size).toBe(27);
-    expect(new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY])).toEqual(new Set(ALL_CAPABILITIES));
+  it('covers all 35 capabilities exactly once', () => {
+    expect(ALL_CAPABILITIES).toHaveLength(35);
+    expect(new Set(ALL_CAPABILITIES).size).toBe(35);
+    expect(new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY, ...OWNER_ONLY])).toEqual(new Set(ALL_CAPABILITIES));
   });
 
   for (const role of ADMIN_ROLES) {
-    for (const cap of [...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY]) {
+    for (const cap of [...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY, ...OWNER_ONLY]) {
       const expected = EXPECTED[role].has(cap);
       it(`${role} ${expected ? 'can' : 'cannot'} ${cap}`, () => {
         expect(can(role, cap)).toBe(expected);

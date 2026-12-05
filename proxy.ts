@@ -5,13 +5,16 @@ import { ADMIN_COOKIE, safeAdminNext, verifySessionToken } from '@/lib/admin/ses
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
 
+/** Admin pages reachable without a session: sign-in (incl. the two-factor step) and the password reset flow. */
+const PUBLIC_ADMIN_PATHS = new Set(['/admin/login', '/admin/forgot', '/admin/reset']);
+
 /**
  * /admin gate. First line of defence only — every admin page loader, server
  * action and route handler re-checks the session (lib/admin/auth.ts).
  */
 async function adminGate(request: NextRequest): Promise<NextResponse> {
   const { pathname, search } = request.nextUrl;
-  const isLogin = pathname === '/admin/login';
+  const isLogin = PUBLIC_ADMIN_PATHS.has(pathname);
   let response: NextResponse;
   if (isLogin || (await verifySessionToken(request.cookies.get(ADMIN_COOKIE)?.value))) {
     // Signature-only here; requireAdmin() re-checks the user in the database.

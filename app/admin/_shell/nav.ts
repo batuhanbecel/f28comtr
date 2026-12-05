@@ -71,6 +71,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
   { index: '08', label: 'SEO', href: '/admin/seo', hint: 'Sayfa başlıkları ve açıklamaları', cap: 'seo.edit', group: 'Site' },
   {
     index: '09',
+    label: 'Yönlendirmeler',
+    href: '/admin/redirects',
+    hint: 'Eski adresleri yeni sayfalara yönlendir (301/302)',
+    cap: 'redirects.manage',
+    group: 'Site',
+  },
+  {
+    index: '10',
     label: 'Site Görselleri',
     href: '/admin/assets',
     hint: 'Logolar, kapaklar, site geneli görseller',
@@ -78,7 +86,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Site',
   },
   {
-    index: '10',
+    index: '11',
     label: 'Ortam Kütüphanesi',
     href: '/admin/media',
     hint: 'Yüklenen tüm görseller, alt metinler',
@@ -86,7 +94,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Araçlar',
   },
   {
-    index: '11',
+    index: '12',
     label: 'Mesajlar',
     href: '/admin/messages',
     hint: 'İletişim formundan gelen mesajlar',
@@ -95,7 +103,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     badge: 'messages',
   },
   {
-    index: '12',
+    index: '13',
     label: 'Planlı Yayınlar',
     href: '/admin/schedule',
     hint: 'İleri tarihli yayınlama ve kaldırma',
@@ -103,7 +111,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Araçlar',
   },
   {
-    index: '13',
+    index: '14',
     label: 'Çöp Kutusu',
     href: '/admin/trash',
     hint: 'Silinen içerikler — 30 gün geri yüklenebilir',
@@ -111,7 +119,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Araçlar',
   },
   {
-    index: '14',
+    index: '15',
     label: 'Etkinlik',
     href: '/admin/activity',
     hint: 'Kim, ne zaman, ne yaptı',
@@ -119,11 +127,19 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Yönetim',
   },
   {
-    index: '15',
+    index: '16',
     label: 'Kullanıcılar',
     href: '/admin/users',
     hint: 'Panel kullanıcıları ve rolleri',
     cap: 'users.manage',
+    group: 'Yönetim',
+  },
+  {
+    index: '17',
+    label: 'Site Sağlığı',
+    href: '/admin/health',
+    hint: 'Ayarlar, eksik çeviriler, yedek, önbelleği yenile',
+    cap: 'health.view',
     group: 'Yönetim',
   },
 ];

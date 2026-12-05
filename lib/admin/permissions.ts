@@ -49,7 +49,15 @@ export type Capability =
   | 'messages.manage'
   | 'messages.delete'
   | 'activity.view'
-  | 'users.manage';
+  | 'users.manage'
+  | 'preview.share'
+  | 'media.replace'
+  | 'redirects.manage'
+  | 'health.view'
+  | 'cache.purge'
+  | 'backup.export'
+  | 'messages.export'
+  | 'backup.full';
 
 /** Every role (author and up). `revisions.restore` writes the draft only. */
 const AUTHOR_CAPS: readonly Capability[] = [
@@ -81,15 +89,31 @@ const EDITOR_CAPS: readonly Capability[] = [
   'trash.restore',
   'messages.view',
   'messages.manage',
+  'preview.share',
+  'media.replace',
 ];
 
 /** Admin and owner. */
-const ADMIN_CAPS: readonly Capability[] = [...EDITOR_CAPS, 'trash.purge', 'messages.delete', 'activity.view', 'users.manage'];
+const ADMIN_CAPS: readonly Capability[] = [
+  ...EDITOR_CAPS,
+  'trash.purge',
+  'messages.delete',
+  'activity.view',
+  'users.manage',
+  'redirects.manage',
+  'health.view',
+  'cache.purge',
+  'backup.export',
+  'messages.export',
+];
 
-export const ALL_CAPABILITIES: readonly Capability[] = ADMIN_CAPS;
+/** Owner only: `backup.full` includes the private `admin.*` documents (password hashes, logs). */
+const OWNER_CAPS: readonly Capability[] = [...ADMIN_CAPS, 'backup.full'];
+
+export const ALL_CAPABILITIES: readonly Capability[] = OWNER_CAPS;
 
 const MATRIX: Record<AdminRole, ReadonlySet<Capability>> = {
-  owner: new Set(ADMIN_CAPS),
+  owner: new Set(OWNER_CAPS),
   admin: new Set(ADMIN_CAPS),
   editor: new Set(EDITOR_CAPS),
   author: new Set(AUTHOR_CAPS),
@@ -113,7 +137,7 @@ export function capabilitiesFor(role: AdminRole): Capability[] {
 
 /* ── User management rules ─────────────────────────────────────────────── */
 
-export type UserManageAction = 'edit' | 'role' | 'disable' | 'delete' | 'password' | 'sessions';
+export type UserManageAction = 'edit' | 'role' | 'disable' | 'delete' | 'password' | 'sessions' | '2fa';
 
 interface Party {
   id: string;
