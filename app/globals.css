@@ -1711,34 +1711,42 @@ body[data-lightbox-open] nav {
 
 
 /* ─── Work pages (case study) ─────────────────────────────────────────────
-   Compact header with the credits in one row, so the work starts on the
-   first screen; a gapless gallery (panoramas full bleed, the rest in the
-   column, pairs side by side); the next work's cover closes the page.   */
-.case-hero {
-  padding: calc(var(--site-header-offset) + 2.5rem) 1.5rem 2.5rem;
+   From 1024px: sticky info rail left (--case-rail), gapless gallery right.
+   Below: first image full bleed, then the compact info, then the rest.
+   The next work's cover closes the page.                                */
+.case-layout {
+  --case-rail: min(32vw, 440px);
+  display: flex;
+  flex-direction: column;
+  padding-top: var(--site-header-offset);
 }
-@media (min-width: 768px) {
-  .case-hero {
-    padding: calc(var(--site-header-offset) + 4rem) 3rem 3rem;
-  }
+/* Phones/tablets: the gallery's first group sits above the info block */
+.case-layout > .case-gallery {
+  display: contents;
 }
-.case-hero__inner {
-  max-width: 80rem;
-  margin-inline: auto;
+.case-layout > .case-gallery > :first-child {
+  order: -1;
+}
+.case-rail__inner {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 1rem;
+  padding: 2rem 1.5rem 2.5rem;
 }
-.case-hero__eyebrow {
-  margin-top: 0.75rem;
+@media (min-width: 768px) {
+  .case-rail__inner {
+    padding-inline: 3rem;
+  }
+}
+.case-rail__eyebrow {
   font-size: 1rem;
   color: rgb(var(--c-fg) / var(--opacity-muted));
 }
-.case-hero__title {
-  font-size: clamp(2.75rem, 7.5vw, 7.5rem);
+.case-rail__title {
+  font-size: clamp(2rem, 9vw, 3rem);
 }
-.case-hero__intro {
+.case-rail__intro {
   max-width: 42rem;
 }
 .case-meta {
@@ -1746,16 +1754,8 @@ body[data-lightbox-open] nav {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.25rem 2rem;
-  margin-top: 1.25rem;
   padding-top: 1.25rem;
   border-top: 1px solid rgb(var(--c-fg) / 0.12);
-}
-@media (min-width: 900px) {
-  .case-meta {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-  }
 }
 .case-meta__item dt {
   margin-bottom: 0.35rem;
@@ -1766,9 +1766,86 @@ body[data-lightbox-open] nav {
   font-size: 0.9375rem;
   line-height: 1.45;
 }
+.case-index {
+  display: none;
+}
+.case-index ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.25rem;
+}
+.case-index__btn {
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-ui);
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--c-fg) / var(--opacity-subtle));
+  border-bottom: 1px solid transparent;
+  transition: color var(--duration-ui) var(--ease-out, ease), border-color var(--duration-ui) var(--ease-out, ease);
+}
+.case-index__btn:hover,
+.case-index__btn[aria-current='true'] {
+  color: rgb(var(--c-fg));
+  border-bottom-color: rgb(var(--c-fg));
+}
+@media (min-width: 1024px) {
+  .case-layout {
+    display: grid;
+    grid-template-columns: var(--case-rail) minmax(0, 1fr);
+    align-items: start;
+    padding-top: 0;
+  }
+  .case-layout > .case-gallery {
+    display: flex;
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .case-layout > .case-gallery > :first-child {
+    order: 0;
+  }
+  .case-rail {
+    grid-column: 1;
+    grid-row: 1;
+    position: sticky;
+    top: 0;
+    max-height: 100svh;
+    overflow-y: auto;
+    border-right: 1px solid rgb(var(--c-fg) / 0.12);
+  }
+  .case-rail__inner {
+    padding: calc(var(--site-header-offset) + 2rem) 2rem 2.5rem;
+  }
+  .case-rail__title {
+    font-size: clamp(2rem, 3.2vw, 3.25rem);
+  }
+  .case-meta {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-top: 0;
+  }
+  .case-meta__item {
+    display: grid;
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    gap: 1rem;
+    padding-block: 0.75rem;
+    border-bottom: 1px solid rgb(var(--c-fg) / 0.12);
+  }
+  .case-meta__item dt {
+    margin-bottom: 0;
+  }
+  .case-index {
+    display: block;
+  }
+}
 .case-gallery {
   display: flex;
   flex-direction: column;
+}
+.case-gallery > [id^='case-img-'],
+.case-gallery__col > [id^='case-img-'] {
+  scroll-margin-top: 0;
 }
 .case-gallery__col {
   width: 100%;
@@ -1784,6 +1861,13 @@ body[data-lightbox-open] nav {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
+  }
+}
+/* Beside the rail the gallery is edge to edge, gapless */
+@media (min-width: 1024px) {
+  .case-gallery__col {
+    max-width: none;
+    padding-inline: 0;
   }
 }
 .case-next {
@@ -2135,6 +2219,30 @@ body[data-lightbox-open] nav {
   font-weight: 400;
   color: rgb(var(--c-fg) / var(--opacity-subtle));
   min-width: 1.75rem;
+}
+/* Work detail rail: too narrow for numbered columns — one dotted line instead. */
+.case-rail .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0;
+  padding-block: 0.875rem;
+  border-bottom: 1px solid rgb(var(--c-fg) / 0.12);
+}
+.case-rail .tag-list li {
+  padding: 0;
+  border: 0;
+  gap: 0;
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: rgb(var(--c-fg) / 0.78);
+}
+.case-rail .tag-list li::before {
+  content: none;
+}
+.case-rail .tag-list li + li::before {
+  content: '·';
+  min-width: 0;
+  margin-inline: 0.5rem;
 }
 
 

@@ -24,6 +24,12 @@ const nextConfig: NextConfig = {
         permanent: true,
       },
       {
+        // The works index never existed as a page; the grid lives at /ai-powered
+        source: '/ai-powered/works',
+        destination: '/ai-powered',
+        permanent: true,
+      },
+      {
         source: '/ai-powered/work/:id',
         destination: '/ai-powered',
         permanent: false,
@@ -32,16 +38,6 @@ const nextConfig: NextConfig = {
         source: '/portfolio/:id',
         destination: '/:id',
         permanent: true,
-      },
-      {
-        source: '/admin',
-        destination: '/studio',
-        permanent: false,
-      },
-      {
-        source: '/admin/:path*',
-        destination: '/studio',
-        permanent: false,
       },
     ];
   },

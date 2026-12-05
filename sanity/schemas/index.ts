@@ -4,6 +4,7 @@ import { localizedString, localizedText } from './_objects/localizedString';
 import { photographer } from './photographer';
 import { productionProject } from './productionProject';
 import { aiPoweredCollection } from './aiPoweredCollection';
+import { aiWork } from './aiWork';
 import { aiPortfolioItem } from './aiPortfolioItem';
 import { siteAssets } from './siteAssets';
 import { productionPageCopy } from './productionPageCopy';
@@ -18,6 +19,7 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   localizedText,
   photographer,
   productionProject,
+  aiWork,
   aiPoweredCollection,
   aiPortfolioItem,
   aiTag,

@@ -5,10 +5,9 @@ import type { AiPortfolioData } from '@/lib/aiPoweredPortfolio.shared';
 import { toNameCase } from '@/lib/displayCase';
 import { CREDIT_PERSON } from '@/lib/artistRoles';
 
-const AI_WORKS_QUERY = `*[_id == "aiPoweredCollection"][0]{
-  "works": works[]{
-    "id": _key,
-    "slug": coalesce(slug.current, _key),
+// Fields shared by the per-document "aiWork" type and the legacy
+// "aiPoweredCollection.works[]" array member (identical field sets).
+const AI_WORK_FIELDS = `
     brand,
     brandKey,
     title,
@@ -37,9 +36,32 @@ const AI_WORKS_QUERY = `*[_id == "aiPoweredCollection"][0]{
       "aiArtistProfiles": credits.aiArtistProfiles[]->${CREDIT_PERSON},
       "aiArtists": credits.aiArtists,
       "retouchers": credits.retouchers[]->${CREDIT_PERSON}
-    }
-  }
-}.works`;
+    }`;
+
+// Published aiWork documents, in Studio order. In draft mode the client uses
+// the "drafts" perspective, which returns drafts under their published _id,
+// so the path filter only matters for raw (non-perspective) reads.
+const AI_WORK_DOCS = `*[_type == "aiWork" && !(_id in path("drafts.**"))]`;
+
+// Per-work fallback: aiWork documents first, then any legacy array work that
+// has no "aiWork-<_key>" document yet. Publishing one aiWork before the
+// migration has run therefore never hides the legacy works.
+// GROQ has no array::concat — arrays join with "+" (null-safe via coalesce).
+const AI_WORKS_QUERY = `coalesce(
+  ${AI_WORK_DOCS} | order(orderRank asc, _createdAt asc){
+    // Migrated ids are "aiWork-<legacy _key>": strip the prefix so ids (and
+    // the slug fallback) stay what they were before the migration.
+    "id": select(string::startsWith(_id, "aiWork-") => string::split(_id, "aiWork-")[1], _id),
+    "slug": coalesce(slug.current, select(string::startsWith(_id, "aiWork-") => string::split(_id, "aiWork-")[1], _id)),${AI_WORK_FIELDS}
+  },
+  []
+) + coalesce(
+  *[_id == "aiPoweredCollection"][0].works[!(("aiWork-" + _key) in ${AI_WORK_DOCS}._id)]{
+    "id": _key,
+    "slug": coalesce(slug.current, _key),${AI_WORK_FIELDS}
+  },
+  []
+)`;
 
 const AI_PORTFOLIO_QUERY = `*[_type == "aiPortfolioItem"] | order(orderRank asc) {
   "src": image.asset->url,
@@ -84,7 +106,7 @@ interface RawWorkImage {
 
 interface RawAiWork {
   id: string;
-  slug: string;
+  slug?: string | null;
   brand: string;
   brandKey: string;
   title: string;
@@ -172,9 +194,14 @@ export async function getAiPoweredWorksFromSanity(): Promise<AiPoweredWork[]> {
     const images = normalizeWorkImages(w.images);
     if (images.length === 0) continue;
 
+    // Migrated documents are "aiWork-<legacy _key>": strip the prefix so ids
+    // (and the slug fallback below) stay what they were in the legacy array.
+    const id = w.id.replace(/^drafts\./, '').replace(/^aiWork-/, '');
+    const slug = typeof w.slug === 'string' && w.slug.length > 0 ? w.slug : id;
+
     const base = {
-      id: w.id,
-      slug: w.slug,
+      id,
+      slug,
       brand: w.brand,
       brandKey: w.brandKey,
       title: w.title,
@@ -233,11 +260,13 @@ export async function getAiPoweredPortfolioImagesFromSanity(): Promise<string[]>
   return items.map((i) => i.src);
 }
 
-const AI_IMAGES_QUERY = `*[_id == "aiPoweredCollection"][0]{
-  "urls": array::unique(array::compact(
-    works[].images[].asset->url + works[].image.asset->url
-  ))
-}.urls`;
+// Same per-work fallback as AI_WORKS_QUERY: aiWork docs plus unmigrated legacy works.
+const AI_IMAGES_QUERY = `array::unique(array::compact(
+  coalesce((${AI_WORK_DOCS} | order(orderRank asc, _createdAt asc))[].images[].asset->url, []) +
+  coalesce((${AI_WORK_DOCS} | order(orderRank asc, _createdAt asc))[].image.asset->url, []) +
+  coalesce(*[_id == "aiPoweredCollection"][0].works[!(("aiWork-" + _key) in ${AI_WORK_DOCS}._id)].images[].asset->url, []) +
+  coalesce(*[_id == "aiPoweredCollection"][0].works[!(("aiWork-" + _key) in ${AI_WORK_DOCS}._id)].image.asset->url, [])
+))`;
 
 export async function getAiPoweredImagesFromSanity(): Promise<string[]> {
   const result = await sanityFetch<(string | null)[] | null>(AI_IMAGES_QUERY);

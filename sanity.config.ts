@@ -7,7 +7,7 @@ import { media } from 'sanity-plugin-media';
 
 import { apiVersion, dataset, projectId, studioBasePath } from './sanity/env';
 import { schemaTypes } from './sanity/schemas';
-import { isSingleton, structure } from './sanity/structure';
+import { isLegacyType, isSingleton, structure } from './sanity/structure';
 import { StudioLogo } from './sanity/components/StudioLogo';
 import { StudioWordmark } from './sanity/components/StudioWordmark';
 import { StudioShell } from './sanity/components/StudioShell';
@@ -31,7 +31,7 @@ export default defineConfig({
   schema: {
     types: schemaTypes,
     templates: (templates) =>
-      templates.filter(({ schemaType }) => !isSingleton(schemaType)),
+      templates.filter(({ schemaType }) => !isSingleton(schemaType) && !isLegacyType(schemaType)),
   },
   plugins: [
     structureTool({ structure }),

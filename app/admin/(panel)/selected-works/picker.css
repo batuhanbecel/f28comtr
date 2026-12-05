@@ -1,0 +1,105 @@
+/* Selected works pickers — extends admin.css (scoped under .admin, prefix sw-). */
+
+.admin .sw-label {
+  display: grid;
+  flex: 1;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.admin .sw-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+.admin .sw-grid > li {
+  background: var(--a-bg);
+}
+.admin .sw-card {
+  display: grid;
+  align-content: start;
+}
+.admin .sw-card__media {
+  position: relative;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--a-bg-2);
+}
+.admin .sw-card__body {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem 0.7rem 0.7rem;
+}
+.admin .sw-card__name {
+  margin: 0;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin .sw-card__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.admin .sw-picker {
+  display: grid;
+  gap: 0.9rem;
+}
+.admin .sw-pick {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 1px;
+  background: var(--a-line);
+  border: 1px solid var(--a-line);
+}
+.admin .sw-pick > li {
+  background: var(--a-bg);
+}
+.admin .sw-pick__btn {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--a-bg-2);
+  color: var(--a-fg);
+  cursor: pointer;
+}
+.admin .sw-pick__btn:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: -2px;
+}
+.admin .sw-pick__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.admin .sw-pick__btn.is-used::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--a-primary-bg);
+  pointer-events: none;
+}
+.admin .sw-pick__badge {
+  position: absolute;
+  left: 0.4rem;
+  top: 0.4rem;
+  min-width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0 0.3rem;
+  background: var(--a-primary-bg);
+  color: var(--a-primary-fg);
+  font-size: 0.75rem;
+}

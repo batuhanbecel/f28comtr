@@ -1,12 +1,10 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseHero, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
 import { Footer } from '@/components/Footer';
 import { getProductionProjects, type ProductionProject } from '@/lib/cms';
-import type { CreditPerson } from '@/lib/aiPoweredWorks';
 import { getServerLang } from '@/lib/serverLang';
 import { absoluteUrl } from '@/lib/siteUrl';
 import type { Lang } from '@/lib/translations';
@@ -30,6 +28,7 @@ const LABELS: Record<Lang, Record<string, string>> = {
     photographers: 'Photography',
     retouchers: 'Retouch',
     nav: 'Project navigation',
+    image: 'Image',
     prev: 'Previous project',
     next: 'Next project',
   },
@@ -41,6 +40,7 @@ const LABELS: Record<Lang, Record<string, string>> = {
     photographers: 'Fotoğraf',
     retouchers: 'Rötuş',
     nav: 'Projeler arası gezinme',
+    image: 'Görsel',
     prev: 'Önceki proje',
     next: 'Sonraki proje',
   },
@@ -78,25 +78,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-function People({ people }: { people: CreditPerson[] }) {
-  return (
-    <>
-      {people.map((p, i) => (
-        <span key={`${p.fullName}-${i}`}>
-          {i > 0 ? ', ' : null}
-          {p.slug ? (
-            <Link href={`/${p.slug}`} className="hover-line">
-              {p.fullName}
-            </Link>
-          ) : (
-            p.fullName
-          )}
-        </span>
-      ))}
-    </>
-  );
-}
-
 export default async function ProductionProjectPage({ params }: PageProps) {
   const { slug } = await params;
   const projects = await getProductionProjects();
@@ -115,27 +96,31 @@ export default async function ProductionProjectPage({ params }: PageProps) {
   const meta: CaseMetaItem[] = [
     ...(project.agency ? [{ label: l.agency, value: project.agency }] : []),
     ...(project.year ? [{ label: l.year, value: String(project.year) }] : []),
-    ...(project.photographers.length ? [{ label: l.photographers, value: <People people={project.photographers} /> }] : []),
-    ...(project.retouchers.length ? [{ label: l.retouchers, value: <People people={project.retouchers} /> }] : []),
+    ...(project.photographers.length ? [{ label: l.photographers, value: <CasePeople people={project.photographers} /> }] : []),
+    ...(project.retouchers.length ? [{ label: l.retouchers, value: <CasePeople people={project.retouchers} /> }] : []),
   ];
 
   return (
     <>
       <main className="min-h-screen bg-th-bg text-th-fg">
-        <CaseHero
-          back={{ href: '/production', label: l.back }}
-          eyebrow={project.brand}
-          title={project.title}
-          description={description || undefined}
-          meta={meta}
-        />
+        <CaseLayout>
+          <CaseRail
+            back={{ href: '/production', label: l.back }}
+            eyebrow={project.brand}
+            title={project.title}
+            description={description || undefined}
+            meta={meta}
+            imageCount={project.images.length}
+            imageIndexLabel={l.image}
+          />
 
-        <AiWorkGalleryColumn
-          workSlug={project.slug}
-          images={project.images}
-          imageAlt={project.imageAlt}
-          transitionPrefix="production-project"
-        />
+          <AiWorkGalleryColumn
+            workSlug={project.slug}
+            images={project.images}
+            imageAlt={project.imageAlt}
+            transitionPrefix="production-project"
+          />
+        </CaseLayout>
 
         {next ? (
           <NextWork

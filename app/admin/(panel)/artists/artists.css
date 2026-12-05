@@ -1,0 +1,13 @@
+/* Artist editor — role toggles are <button>s inside .a-segmented (admin.css styles the label/radio variant). */
+.admin button.a-segmented__opt {
+  border: 0;
+  font: inherit;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin button.a-segmented__opt:not(.is-on) {
+  background: transparent;
+}
+.admin button.a-segmented__opt:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: -2px;
+}

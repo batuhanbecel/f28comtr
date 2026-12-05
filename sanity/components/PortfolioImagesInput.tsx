@@ -1,108 +1,143 @@
 'use client';
 
-import { ImageIcon, UploadIcon } from '@sanity/icons';
-import { Card, Flex, Spinner, Stack, Text } from '@sanity/ui';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { ImageIcon } from '@sanity/icons';
+import { Button, Card, Flex, Stack, Text, useToast } from '@sanity/ui';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PatchEvent,
   type ArrayOfObjectsInputProps,
+  insert,
   set,
+  setIfMissing,
   unset,
-  useClient,
 } from 'sanity';
 import { randomKey } from '@sanity/util/content';
 
-import { apiVersion } from '../env';
 import { F28_GALLERY_COLUMNS_WIDE, F28_GALLERY_THUMB_HEIGHT_WIDE } from '../lib/galleryGrid';
 import { imagePreviewUrl } from '../lib/imagePreview';
 import { ArrayItemEditLayer, openArrayItem } from './ArrayItemEditLayer';
 import { DraggableImageGrid, reorderArray } from './DraggableImageGrid';
+import { ImageUploadZone, useAssetUploads } from './ImageUploadZone';
 
 type PortfolioImage = {
   _key: string;
   _type: 'image';
   asset?: { _ref?: string; _type?: string };
+  alt?: string;
 };
+
+/** True when the array's image type declares an `alt` field (enables the inline alt editor). */
+function hasAltField(props: ArrayOfObjectsInputProps): boolean {
+  const imageType = props.schemaType.of.find((t) => t.name === 'image') as
+    | { fields?: { name: string }[] }
+    | undefined;
+  return !!imageType?.fields?.some((f) => f.name === 'alt');
+}
 
 export function PortfolioImagesInput(props: ArrayOfObjectsInputProps) {
   const { value = [], onChange, readOnly, members, onItemOpen } = props;
   const images = value as PortfolioImage[];
-  const client = useClient({ apiVersion });
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const toast = useToast();
+  const { upload, items: uploads, busy } = useAssetUploads();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const altEditable = useMemo(() => hasAltField(props), [props]);
 
-  const countLabel = useMemo(() => `${images.length} görsel`, [images.length]);
+  // Handlers read the latest array from a ref: uploads and undo outlive a render.
+  const latest = useRef(images);
+  useEffect(() => {
+    latest.current = images;
+  });
 
   const openImage = useCallback(
     (index: number) => {
-      const item = images[index];
+      const item = latest.current[index];
       if (!item?._key) return;
       setSelectedKey(item._key);
       openArrayItem({ members, onItemOpen }, item._key);
     },
-    [images, members, onItemOpen],
+    [members, onItemOpen],
   );
 
-  const patchImages = useCallback(
-    (next: PortfolioImage[]) => {
-      onChange(PatchEvent.from(set(next)));
-    },
-    [onChange],
-  );
-
-  const handleUpload = useCallback(
-    async (files: FileList | null) => {
-      if (!files?.length || readOnly) return;
-      setUploading(true);
-      try {
-        const uploaded: PortfolioImage[] = [];
-        for (const file of Array.from(files)) {
-          if (!file.type.startsWith('image/')) continue;
-          const asset = await client.assets.upload('image', file, {
-            filename: file.name,
-          });
-          uploaded.push({
-            _type: 'image',
-            _key: randomKey(12),
-            asset: { _type: 'reference', _ref: asset._id },
-          });
-        }
-        if (uploaded.length > 0) {
-          // New images go first — editors see them at once instead of dragging them up
-          const next = [...uploaded, ...images];
-          patchImages(next);
-          const first = uploaded[0];
-          if (first?._key) {
-            setSelectedKey(first._key);
-            openArrayItem({ members, onItemOpen }, first._key);
-          }
-        }
-      } finally {
-        setUploading(false);
-        if (fileRef.current) fileRef.current.value = '';
+  const handleFiles = useCallback(
+    async (files: File[]) => {
+      if (readOnly) return;
+      const assetIds = await upload(files);
+      const uploaded: PortfolioImage[] = assetIds
+        .filter((id): id is string => !!id)
+        .map((id) => ({
+          _type: 'image',
+          _key: randomKey(12),
+          asset: { _type: 'reference', _ref: id },
+        }));
+      if (uploaded.length === 0) {
+        toast.push({ status: 'error', title: 'Görsel yüklenemedi', closable: true });
+        return;
+      }
+      // New images go first, in the order the files were chosen
+      onChange(PatchEvent.from([setIfMissing([]), insert(uploaded, 'before', [0])]));
+      const first = uploaded[0];
+      if (first?._key) {
+        setSelectedKey(first._key);
+        // Single file: open the crop dialog straight away. Several: leave the grid in view.
+        if (uploaded.length === 1) setTimeout(() => openArrayItem({ members, onItemOpen }, first._key), 0);
       }
     },
-    [client, images, members, onItemOpen, patchImages, readOnly],
+    [members, onChange, onItemOpen, readOnly, toast, upload],
   );
 
   const removeAt = useCallback(
     (index: number) => {
       if (readOnly) return;
-      const item = images[index];
+      const item = latest.current[index];
       if (!item?._key) return;
-      if (selectedKey === item._key) setSelectedKey(null);
-      onChange(PatchEvent.from(unset([{ _key: item._key }])));
+      const removed = item;
+      const at = index;
+      setSelectedKey((k) => (k === removed._key ? null : k));
+      onChange(PatchEvent.from(unset([{ _key: removed._key }])));
+      toast.push({
+        status: 'info',
+        title: 'Görsel kaldırıldı',
+        duration: 8000,
+        closable: true,
+        description: (
+          <Button
+            mode="ghost"
+            fontSize={1}
+            padding={2}
+            text="Geri al"
+            onClick={() => {
+              const len = latest.current.length;
+              onChange(
+                PatchEvent.from([
+                  setIfMissing([]),
+                  at >= len ? insert([removed], 'after', [-1]) : insert([removed], 'before', [at]),
+                ]),
+              );
+            }}
+          />
+        ),
+      });
     },
-    [images, onChange, readOnly, selectedKey],
+    [onChange, readOnly, toast],
   );
 
   const handleReorder = useCallback(
     (fromIndex: number, toIndex: number) => {
       if (readOnly) return;
-      patchImages(reorderArray(images, fromIndex, toIndex));
+      onChange(PatchEvent.from(set(reorderArray(latest.current, fromIndex, toIndex))));
     },
-    [images, patchImages, readOnly],
+    [onChange, readOnly],
+  );
+
+  const handleAlt = useCallback(
+    (index: number, alt: string) => {
+      const item = latest.current[index];
+      if (!item?._key) return;
+      onChange(
+        PatchEvent.from(alt ? set(alt, [{ _key: item._key }, 'alt']) : unset([{ _key: item._key }, 'alt'])),
+      );
+    },
+    [onChange],
   );
 
   const gridItems = useMemo(
@@ -110,7 +145,8 @@ export function PortfolioImagesInput(props: ArrayOfObjectsInputProps) {
       images.map((item, index) => ({
         id: item._key,
         previewUrl: imagePreviewUrl(item),
-        label: `${index + 1} / ${images.length}`,
+        label: `${String(index + 1).padStart(2, '0')}${index === 0 ? ' · Kapak' : ''}`,
+        alt: item.alt,
       })),
     [images],
   );
@@ -118,55 +154,28 @@ export function PortfolioImagesInput(props: ArrayOfObjectsInputProps) {
   return (
     <Stack className="f28-gallery-wide" space={4}>
       {!readOnly ? (
-        <Card
-          padding={4}
-          radius={2}
-          tone="transparent"
-          border
-          style={{
-            borderStyle: 'dashed',
-            cursor: uploading ? 'wait' : 'pointer',
-          }}
-          onClick={() => !uploading && fileRef.current?.click()}
-        >
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            disabled={uploading}
-            onChange={(e) => void handleUpload(e.target.files)}
-          />
-          <Flex align="center" justify="center" gap={3} direction="column">
-            {uploading ? (
-              <Spinner muted />
-            ) : (
-              <UploadIcon style={{ fontSize: 28, opacity: 0.7 }} />
-            )}
-            <Stack space={2} style={{ textAlign: 'center' }}>
-              <Text size={2} weight="semibold">
-                Portfolyo görseli ekle
-              </Text>
-              <Text size={1} muted>
-                Görsel seçin — en başa eklenir, kırpma penceresi otomatik açılır
-              </Text>
-            </Stack>
-          </Flex>
-        </Card>
+        <ImageUploadZone
+          title="Görsel ekle"
+          hint="Sürükleyip bırakın ya da tıklayın — en başa eklenir"
+          items={uploads}
+          busy={busy}
+          onFiles={(files) => void handleFiles(files)}
+        />
       ) : null}
 
-      <Text size={1} muted>
-        {countLabel} — sıralamak için sol üstteki tutamacı sürükleyin; kırpma ve hotspot için
-        görsele tıklayın
+      <Text size={1} muted className="f28-mono">
+        {images.length} görsel
+        {readOnly
+          ? ''
+          : ' — tutamaçla sürükleyin ya da ok düğmeleriyle taşıyın; yıldız kapak yapar; kırpma ve hotspot için görsele tıklayın'}
       </Text>
 
       {images.length === 0 ? (
-        <Card padding={4} radius={2} tone="transparent" border>
+        <Card padding={4} radius={0} tone="transparent" border>
           <Flex align="center" gap={2} justify="center">
             <ImageIcon />
             <Text size={1} muted>
-              Henüz portfolyo görseli yok. Yukarıdaki kutudan ekleyin.
+              Henüz görsel yok. Yukarıdaki alana bırakın.
             </Text>
           </Flex>
         </Card>
@@ -177,9 +186,11 @@ export function PortfolioImagesInput(props: ArrayOfObjectsInputProps) {
           thumbHeight={F28_GALLERY_THUMB_HEIGHT_WIDE}
           readOnly={!!readOnly}
           selectedId={selectedKey ?? undefined}
-          onReorder={handleReorder}
+          instantRemove
+          onReorder={readOnly ? undefined : handleReorder}
           onRemove={removeAt}
           onItemClick={readOnly ? undefined : openImage}
+          onAltChange={altEditable && !readOnly ? handleAlt : undefined}
         />
       )}
 

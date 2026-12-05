@@ -1,26 +1,23 @@
 import { buildLegacyTheme } from 'sanity';
 
 /**
- * f/2.8 Studio teması — "production command center".
+ * f/2.8 Studio teması — sitenin "galeri" diliyle aynı: saf siyah zemin, yumuşak
+ * beyaz tipografi, ince çizgiler ve tek, ölçülü vurgu (siteyle aynı: kırık beyaz).
+ * Tüm vurgu rengi `STUDIO_ACCENT` tokenından gelir.
  *
- * Karanlık, sinematik bir taban: yakın-siyah arka plan, yumuşak beyaz tipografi,
- * sönük gri kenarlıklar ve tek bir sıcak vurgu tonu (ACCENT). Tüm marka rengi
- * buradaki `ACCENT` tokenı üzerinden kontrol edilir.
- *
- * NOT (kontrast): `buildLegacyTheme`, birincil buton yazı rengini brand renginden
- * okunabilirliğe göre otomatik hesaplar. Bu yüzden brand'ı saf siyah DEĞİL, orta
- * tonlu bir vurgu (ACCENT) veriyoruz → Publish/Discard butonlarının yazısı her
- * zaman okunur kalır. (studio.css ayrıca güvenlik ağı olarak zorlar.)
+ * NOT (kontrast): `buildLegacyTheme` birincil buton yazı rengini brand renginden
+ * hesaplar; açık bir vurguyla yazı koyu çıkar (Yayınla düğmesi: koyu yazı, açık
+ * zemin — sitenin CTA'sı gibi). studio.css ayrıca güvenlik ağı olarak zorlar.
  */
 
-/** Tek marka vurgu tonu — değiştirmek için yalnızca burayı düzenleyin. */
-export const STUDIO_ACCENT = '#C9A24B';
+/** Tek vurgu tonu — studio.css içindeki `--f28-accent` ile aynı kalmalı. */
+export const STUDIO_ACCENT = '#EDEDF0';
 
 /** Studio karanlık şemaya zorlanır (bkz. StudioShell); değerler dark için ayarlı. */
-const NEAR_BLACK = '#08080A';
-const PANEL_BG = '#131316';
+const NEAR_BLACK = '#000000';
+const PANEL_BG = '#0B0B0C';
 const SOFT_WHITE = '#ECECEF';
-const MUTED_GRAY = '#7E7E88';
+const MUTED_GRAY = '#8A8A93';
 
 export const studioTheme = buildLegacyTheme({
   '--black': NEAR_BLACK,
@@ -36,7 +33,7 @@ export const studioTheme = buildLegacyTheme({
   '--brand-primary': STUDIO_ACCENT,
 
   // Butonlar
-  '--default-button-color': '#16161A',
+  '--default-button-color': '#141416',
   '--default-button-primary-color': STUDIO_ACCENT,
   '--default-button-success-color': '#3AA76D',
   '--default-button-warning-color': '#D9A441',

@@ -22,9 +22,21 @@ export const locations: PresentationPluginOptions['resolve'] = {
           : null,
     }),
 
+    aiWork: defineLocations({
+      select: { slug: 'slug.current', brand: 'brand', title: 'title' },
+      resolve: (doc) => {
+        const index = { title: 'AI Powered', href: '/ai-powered' };
+        if (!doc?.slug) return { locations: [index] };
+        const label = [doc.brand, doc.title].filter(Boolean).join(' — ') || 'AI Çalışma';
+        return {
+          locations: [{ title: String(label), href: `/ai-powered/works/${doc.slug}` }, index],
+        };
+      },
+    }),
+
     aiPoweredCollection: defineLocations({
-      message: '/ai-powered sayfasında listeleniyor',
-      tone: 'positive',
+      message: 'Arşiv — yerini "AI Çalışmalar" aldı (taşıma öncesi yedek olarak okunur)',
+      tone: 'caution',
       locations: [{ title: 'AI Powered', href: '/ai-powered' }],
     }),
 

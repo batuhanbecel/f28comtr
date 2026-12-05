@@ -6,11 +6,41 @@ import {
   THEME_COOKIE,
   langFromAcceptLanguage,
 } from '@/lib/prefs';
+import { ADMIN_COOKIE, safeAdminNext, verifySessionToken } from '@/lib/admin/session';
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
 
+/**
+ * /admin gate. First line of defence only — every admin page loader, server
+ * action and route handler re-checks the session (lib/admin/auth.ts).
+ */
+async function adminGate(request: NextRequest): Promise<NextResponse> {
+  const { pathname, search } = request.nextUrl;
+  const isLogin = pathname === '/admin/login';
+  let response: NextResponse;
+  if (isLogin || (await verifySessionToken(request.cookies.get(ADMIN_COOKIE)?.value))) {
+    response = NextResponse.next();
+  } else if (pathname.startsWith('/admin/api/')) {
+    response = NextResponse.json({ error: 'Oturum gerekli' }, { status: 401 });
+  } else {
+    const login = request.nextUrl.clone();
+    login.pathname = '/admin/login';
+    login.search = '';
+    const next = safeAdminNext(`${pathname}${search}`);
+    if (next !== '/admin') login.searchParams.set('next', next);
+    response = NextResponse.redirect(login);
+  }
+  response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+
 export async function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
+
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return adminGate(request);
+  }
 
   // A link with a stray trailing backslash ("/ai-powered/portfolio\") arrives
   // as "%5C" and crashed with a 500 on Vercel — send it to the page meant.

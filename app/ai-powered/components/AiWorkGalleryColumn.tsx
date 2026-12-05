@@ -12,14 +12,14 @@ import { ViewTransition } from '@/lib/ViewTransition';
 /** Wider than this (width / height) runs edge to edge; anything narrower sits in the column. */
 const WIDE_ASPECT = 1.6;
 
-/** Full-bleed panoramas. */
-const WIDE_SIZES = '100vw';
-/** The column: `.case-gallery__col` gutters (1.5rem / 3rem) up to 1152px. */
-const COLUMN_SIZES =
-  '(max-width: 767px) calc(100vw - 3rem), (max-width: 1247px) calc(100vw - 6rem), 1152px';
+/** Info rail from 1024px: `.case-layout` --case-rail = min(32vw, 440px). */
+const RAIL = 'min(32vw, 440px)';
+/** Full-bleed panoramas: the whole page below 1024px, the gallery beside the rail above. */
+const WIDE_SIZES = `(max-width: 1023px) 100vw, calc(100vw - ${RAIL})`;
+/** The column: `.case-gallery__col` gutters 1.5rem / 3rem, none beside the rail. */
+const COLUMN_SIZES = `(max-width: 767px) calc(100vw - 3rem), (max-width: 1023px) calc(100vw - 6rem), calc(100vw - ${RAIL})`;
 /** Half the column for side-by-side pairs (stacked on phones). */
-const PAIR_SIZES =
-  '(max-width: 767px) calc(100vw - 3rem), (max-width: 1247px) calc(50vw - 3rem), 576px';
+const PAIR_SIZES = `(max-width: 767px) calc(100vw - 3rem), (max-width: 1023px) calc(50vw - 3rem), calc((100vw - ${RAIL}) / 2)`;
 
 type Group = { kind: 'wide'; items: number[] } | { kind: 'col'; items: number[] };
 
@@ -107,6 +107,7 @@ export function AiWorkGalleryColumn({
     return (
       <button
         key={`${img.src}-${i}`}
+        id={`case-img-${i}`}
         type="button"
         onClick={() => open(i)}
         aria-label={slides[i]?.alt ?? imageAlt}
