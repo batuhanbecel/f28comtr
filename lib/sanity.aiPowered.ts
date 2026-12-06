@@ -272,3 +272,27 @@ export async function getAiPoweredImagesFromSanity(): Promise<string[]> {
   const result = await sanityFetch<(string | null)[] | null>(AI_IMAGES_QUERY);
   return (result ?? []).filter((u): u is string => typeof u === 'string' && u.length > 0);
 }
+
+// Optional per-work SEO (aiWork.seo). Read separately so the list queries
+// stay lean; legacy array works have no SEO fields. `id` is the public id
+// from getAiPoweredWorks (the "aiWork-" prefix of migrated docs stripped).
+const AI_WORK_SEO_QUERY = `*[_type == "aiWork" && _id in [$id, "aiWork-" + $id]][0].seo{
+  title, description, "ogImage": ogImage.asset->url
+}`;
+
+export interface AiWorkSeoRaw {
+  title?: string | null;
+  description?: string | null;
+  ogImage?: string | null;
+}
+
+/** Never throws: null keeps the page's default metadata. */
+export async function getAiWorkSeoFromSanity(id: string): Promise<AiWorkSeoRaw | null> {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(id)) return null;
+  try {
+    return (await sanityFetch<AiWorkSeoRaw | null>(AI_WORK_SEO_QUERY, { id })) ?? null;
+  } catch (error) {
+    console.error(`[CMS] aiWork SEO failed for ${id}:`, error);
+    return null;
+  }
+}

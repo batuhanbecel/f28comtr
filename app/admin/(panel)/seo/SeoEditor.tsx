@@ -1,16 +1,39 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { DocStatus } from '@/lib/admin/types';
+import { SITE_TITLE_SUFFIX } from '@/lib/seoFields.shared';
+import { translations, type Lang } from '@/lib/translations';
 
 import { EditorLayout, EditorSection } from '../../_ui/EditorLayout';
 import { SelectField, TextArea, TextField } from '../../_ui/Field';
+import { ImageGrid } from '../../_ui/ImageGrid';
+import { SerpPreview } from '../../_ui/SerpPreview';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
 import { deleteSeo, discardSeoDraft, publishSeo, saveSeoDraft, unpublishSeo } from './actions';
-import { SEO_DESCRIPTION_MAX, SEO_PAGE_KEYS, SEO_TITLE_MAX, seoPageLabel, type SeoForm, type SeoLang } from './shared';
+import {
+  canonicalError,
+  SEO_DESCRIPTION_MAX,
+  SEO_EXTRAS_KEYS,
+  SEO_PAGE_KEYS,
+  SEO_PAGE_PATHS,
+  SEO_TITLE_MAX,
+  seoPageLabel,
+  type SeoForm,
+  type SeoLang,
+} from './shared';
+
+/** The site's built-in title/description for a page (lib/translations.ts → seo), shown when a field is empty. */
+function builtInSeo(pageKey: string, lang: Lang): { title: string; description: string } {
+  const entry = (translations[lang].seo as Record<string, Record<string, string> | undefined>)[pageKey];
+  return {
+    title: entry?.title ?? entry?.titleTemplate ?? '',
+    description: entry?.description ?? entry?.descriptionTemplate ?? '',
+  };
+}
 
 const TITLE_IDEAL = 60;
 const DESC_IDEAL = 160;
@@ -85,19 +108,20 @@ export function SeoEditor({
     }
   }, [editor.exists, id]);
 
+  const [serpLang, setSerpLang] = useState<Lang>('tr');
+  const extrasApply = SEO_EXTRAS_KEYS.includes(v.pageKey);
+  const canonicalProblem = canonicalError(v.canonical);
+
   const problems: string[] = [];
   if (!v.pageKey) problems.push('Sayfa seçin.');
   else if (takenKeys.includes(v.pageKey)) problems.push('Bu sayfa için zaten bir SEO düzenlemesi var.');
+  if (canonicalProblem) problems.push(canonicalProblem);
 
   const back = () => {
     router.push('/admin/seo');
     router.refresh();
   };
-  const preview = (lang: 'tr' | 'en') => ({
-    title: v[lang]?.title || '—',
-    description: v[lang]?.description || 'Açıklama yok.',
-  });
-  const tr = preview('tr');
+  const builtIn = builtInSeo(v.pageKey, serpLang);
 
   return (
     <EditorLayout
@@ -123,13 +147,25 @@ export function SeoEditor({
       }}
       aside={
         <div className="a-stack">
-          <div>
-            <p className="a-label">Arama sonucu (TR)</p>
-            <p style={{ margin: '0.25rem 0 0', fontWeight: 600 }}>{tr.title}</p>
-            <p className="a-hint" style={{ margin: 0 }}>
-              {tr.description}
-            </p>
-          </div>
+          <SelectField<Lang>
+            label="Önizleme dili"
+            layout="segmented"
+            value={serpLang}
+            onChange={setSerpLang}
+            options={[
+              { value: 'tr', label: 'Türkçe' },
+              { value: 'en', label: 'İngilizce' },
+            ]}
+          />
+          <SerpPreview
+            path={SEO_PAGE_PATHS[v.pageKey] ?? '/'}
+            title={v[serpLang]?.title ?? ''}
+            description={v[serpLang]?.description ?? ''}
+            fallbackTitle={builtIn.title}
+            fallbackDescription={builtIn.description}
+            titleSuffix={v.pageKey === 'home' ? '' : SITE_TITLE_SUFFIX}
+            noindex={extrasApply && v.noindex}
+          />
           <div>
             <p className="a-label">Yayın kontrolü</p>
             {problems.length ? (
@@ -144,7 +180,10 @@ export function SeoEditor({
               <p className="a-ok">Yayına hazır</p>
             )}
           </div>
-          <p className="a-hint">Boş bırakılan alan için sitenin varsayılan başlığı ve açıklaması kullanılır.</p>
+          <p className="a-hint">
+            Boş bırakılan alan için sitenin varsayılan başlığı ve açıklaması kullanılır. Sayfa metinlerindeki SEO alanı
+            doluysa o önceliklidir.
+          </p>
         </div>
       }
     >
@@ -168,6 +207,40 @@ export function SeoEditor({
       </EditorSection>
       <EditorSection index="03" title="İngilizce">
         <LangFields label="EN" value={v.en} onChange={(x) => set('en', x)} />
+      </EditorSection>
+      <EditorSection index="04" title="Paylaşım ve dizinleme">
+        {v.pageKey && !extrasApply ? (
+          <p className="a-hint">
+            Bu bir şablon kaydı; paylaşım görseli, noindex ve kanonik adres yalnızca tekil sayfalarda uygulanır.
+          </p>
+        ) : null}
+        <ImageGrid
+          label="Paylaşım görseli (OG)"
+          hint="Sosyal medyada paylaşılınca görünür. 1200×630 önerilir. Boşsa sitenin otomatik paylaşım görseli kullanılır."
+          max={1}
+          value={v.ogImage ? [v.ogImage] : []}
+          onChange={(next) => set('ogImage', next[0] ?? null)}
+        />
+        <SelectField<'index' | 'noindex'>
+          label="Arama motorları"
+          layout="segmented"
+          value={v.noindex ? 'noindex' : 'index'}
+          onChange={(x) => set('noindex', x === 'noindex')}
+          options={[
+            { value: 'index', label: 'Listelensin' },
+            { value: 'noindex', label: 'Gizle (noindex)' },
+          ]}
+          hint="Gizle seçilirse sayfa Google sonuçlarında listelenmez. Emin değilseniz “Listelensin” bırakın."
+        />
+        <TextField
+          label="Kanonik adres"
+          value={v.canonical}
+          onChange={(x) => set('canonical', x)}
+          maxLength={500}
+          placeholder="/production veya https://…"
+          hint="Yalnızca bu içerik başka bir adreste de yayındaysa doldurun. Boşsa sayfanın kendi adresi kullanılır."
+          error={canonicalProblem}
+        />
       </EditorSection>
     </EditorLayout>
   );

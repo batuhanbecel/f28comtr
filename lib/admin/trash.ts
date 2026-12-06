@@ -117,6 +117,8 @@ export async function restoreTrash(trashId: string, actor: Actor): Promise<Resto
   const pid = assertDocId(trash.originalId);
   const type = trash.originalType;
   if (typeof type !== 'string' || !TYPE_RE.test(type)) throw new Error('Çöp kaydı okunamadı.');
+  // Redirect rules need redirects.manage (admin+), not just trash.restore.
+  if (type === 'redirect') requireCap(actor, 'redirects.manage');
   const draftId = toDraftId(pid);
 
   const existing = await client.fetch<number>(`count(*[_id in [$id, $draftId]])`, { id: pid, draftId });

@@ -7,8 +7,7 @@ import "./globals.css";
 import { SiteChrome } from "@/components/SiteChrome";
 import { SiteHeader } from "@/components/SiteHeader";
 import type { NavPhotographer } from "@/components/Menu";
-import { SpeedInsights } from "@vercel/speed-insights/next";
-import { Analytics } from "@vercel/analytics/react";
+import { SiteAnalytics } from "@/components/SiteAnalytics";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { SmoothScrollProvider } from "@/components/SmoothScrollProvider";
 import { ThemeProvider } from "@/context/ThemeContext";
@@ -18,7 +17,7 @@ import { parseLang, parseTheme } from "@/lib/prefs";
 import { getSiteUrl } from "@/lib/siteUrl";
 import { SITE_NAME } from "@/lib/seo";
 import { getSiteContact, getPhotographers } from "@/lib/cms";
-import { getOrganizationStructuredData, getWebsiteStructuredData } from "@/lib/structuredData";
+import { getOrganizationStructuredData, getWebsiteStructuredData, jsonLdString } from "@/lib/structuredData";
 
 // latin-ext carries ş ğ ı İ — without it Turkish letters fall back to a system font.
 const inter = Inter({
@@ -122,11 +121,11 @@ export default async function RootLayout({
         <link rel="manifest" href="/manifest.json" />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdString(organizationLd) }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteLd) }}
+          dangerouslySetInnerHTML={{ __html: jsonLdString(websiteLd) }}
         />
       </head>
       <body className="antialiased bg-th-bg text-th-fg">
@@ -145,8 +144,7 @@ export default async function RootLayout({
               <div id="main-content" tabIndex={-1} className="outline-none">
                 <ViewTransition>{children}</ViewTransition>
               </div>
-              <SpeedInsights />
-              <Analytics />
+              <SiteAnalytics />
               <ServiceWorkerRegister />
               <SanityVisualEditing />
             </SmoothScrollProvider>

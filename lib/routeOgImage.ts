@@ -1,5 +1,5 @@
-import { createOgImage, OG_CONTENT_TYPE, OG_IMAGE_SIZE } from '@/lib/createOgImage';
-import { getMetadataLang, type SeoPageKey } from '@/lib/seo';
+import { createOgImage } from '@/lib/createOgImage';
+import { getMetadataLang, seoOgImageResponse, type SeoPageKey } from '@/lib/seo';
 import { getPageSeo } from '@/lib/cms';
 import type { Lang } from '@/lib/translations';
 
@@ -29,7 +29,14 @@ export async function renderRouteOgImage(
   page: SeoPageKey,
   options?: { subtitle?: string },
 ) {
+  // Read the request first (cookies): it keeps every opengraph-image route dynamic, so adding or
+  // removing a share image takes effect at once instead of being frozen into a build-time prerender.
   const lang = await getMetadataLang();
+
+  // Admin/Studio SEO share image (seoOverride.ogImage) replaces the generated card; null keeps today's card.
+  const custom = await seoOgImageResponse(page);
+  if (custom) return custom;
+
   const seo = await getPageSeo(page, lang);
   const subtitle = options?.subtitle ?? OG_SUBTITLE[page]?.[lang];
 

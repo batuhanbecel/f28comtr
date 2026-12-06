@@ -1,6 +1,5 @@
 'use server';
 
-import type { AiWorkForm } from '@/lib/admin/aiWork.shared';
 import {
   AI_WORK_TYPE,
   aiWorkExists,
@@ -14,6 +13,8 @@ import { assertCan, requireAdmin } from '@/lib/admin/auth';
 import { assertDocId, discardDraft, patchLive, publishDocument, saveDraftFields, unpublishDocument } from '@/lib/admin/docs';
 import { trashDocument } from '@/lib/admin/trashCore';
 import type { SaveResult } from '@/lib/admin/types';
+import { getWorkSeoRaw } from '@/lib/admin/workSeo';
+import { aiWorkSeoToForm, hasSeoKey, sanitizeAiWorkSeo, withoutSeo, type AiWorkEditorForm } from '@/lib/admin/workSeo.shared';
 
 interface Outcome {
   ok: boolean;
@@ -23,12 +24,14 @@ interface Outcome {
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen hata.');
 
 /** Autosave: field-level patch of the draft. A brand-new work also gets its rank and default category. */
-export async function saveAiWorkDraft(id: string, fields: Partial<AiWorkForm>): Promise<SaveResult> {
+export async function saveAiWorkDraft(id: string, fields: Partial<AiWorkEditorForm>): Promise<SaveResult> {
   const user = await requireAdmin();
   try {
     assertCan(user, 'content.edit');
     assertDocId(id);
-    const clean = sanitizeAiWorkFields(fields);
+    const clean = sanitizeAiWorkFields(withoutSeo(fields));
+    // Optional per-work SEO object (lib/admin/workSeo.shared.ts); null unsets it.
+    if (hasSeoKey(fields)) clean.seo = sanitizeAiWorkSeo(fields.seo);
     if (!(await aiWorkExists(id))) {
       clean.orderRank = await newAiWorkRank();
       clean.category ??= 'fullAi';
@@ -56,14 +59,14 @@ export async function publishAiWork(id: string): Promise<Outcome> {
 }
 
 /** Drop the draft. Returns the published values, or null when nothing is left. */
-export async function discardAiWorkDraft(id: string): Promise<Outcome & { values?: AiWorkForm | null }> {
+export async function discardAiWorkDraft(id: string): Promise<Outcome & { values?: AiWorkEditorForm | null }> {
   const user = await requireAdmin();
   try {
     assertCan(user, 'content.edit');
     assertDocId(id);
     await discardDraft(id, AI_WORK_TYPE);
-    const data = await getAiWork(id);
-    return { ok: true, values: data ? data.form : null };
+    const [data, seo] = await Promise.all([getAiWork(id), getWorkSeoRaw(id, AI_WORK_TYPE)]);
+    return { ok: true, values: data ? { ...data.form, seo: aiWorkSeoToForm(seo) } : null };
   } catch (e) {
     return { ok: false, error: message(e) };
   }

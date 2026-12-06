@@ -7,16 +7,20 @@ import { useMemo, useState, type ReactNode } from 'react';
 import Image from '@/components/Image';
 import {
   countByStatus,
+  countReview,
   filterRows,
   LIST_PAGE_SIZE,
   paginate,
+  REVIEW_TAB_LABEL,
   scheduleLabel,
+  type ListFilterStatus,
   type ListRow,
   type ListType,
 } from '@/lib/admin/lists.shared';
 import type { Capability } from '@/lib/admin/permissions';
+import { previewRouteHref } from '@/lib/admin/preview.shared';
 import { adminHrefFor, adminRevisionsHref, adminScheduleHref, publicHrefFor } from '@/lib/admin/routes';
-import type { BulkResult, ListStatus } from '@/lib/admin/types';
+import type { BulkResult } from '@/lib/admin/types';
 import { coverSizes, type CoverSlot } from '@/lib/imageSizes';
 
 import { OrderControls } from '../artists/OrderControls';
@@ -80,7 +84,7 @@ const GRID_SLOTS: CoverSlot[] = [
   { width: 18, height: 22.5 },
 ];
 
-const VALID_STATUS: ListStatus[] = ['all', 'published', 'draft', 'scheduled'];
+const VALID_STATUS: ListFilterStatus[] = ['all', 'published', 'draft', 'scheduled', 'review'];
 
 const isLive = (r: ListRow) => r.status === 'published' || r.status === 'changed';
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -90,8 +94,7 @@ export function ContentList(props: ContentListProps) {
   const router = useRouter();
   const toast = useToast();
   const user = useAdminUser();
-  const list = useListState<ListStatus>({ pageSize: LIST_PAGE_SIZE });
-  const status: ListStatus = VALID_STATUS.includes(list.status) ? list.status : 'all';
+  const list = useListState<ListFilterStatus>({ pageSize: LIST_PAGE_SIZE });
 
   const [rows, setRows] = useState(props.initial);
   const [trashCount, setTrashCount] = useState(props.trashCount);
@@ -117,12 +120,15 @@ export function ContentList(props: ContentListProps) {
   const canUnpublish = user.can('content.unpublish') && (!seo || user.can('seo.edit'));
   const canTrash = user.can('content.trash');
   const canBulk = canPublish || canUnpublish || canTrash;
+  // "İnceleme bekleyen" is for the roles that can resolve a request (editors+).
+  const status: ListFilterStatus =
+    VALID_STATUS.includes(list.status) && (list.status !== 'review' || canPublish) ? list.status : 'all';
 
   const filteredByExtra = useMemo(
     () => (filter && filterValue !== 'all' ? rows.filter((r) => filter.match(r, filterValue)) : rows),
     [rows, filter, filterValue],
   );
-  const counts = useMemo(() => countByStatus(rows), [rows]);
+  const counts = useMemo(() => ({ ...countByStatus(rows), review: countReview(rows) }), [rows]);
   const matched = useMemo(() => filterRows(filteredByExtra, { status, q: list.q }), [filteredByExtra, status, list.q]);
   const page = useMemo(() => paginate(matched, list.page, LIST_PAGE_SIZE), [matched, list.page]);
 
@@ -131,12 +137,15 @@ export function ContentList(props: ContentListProps) {
   const sortActive = sorting && sortAllowedNow;
   const showGrid = props.allowGrid === true && view === 'grid';
 
-  const tabs: StatusTab<ListStatus>[] = [
+  const tabs: StatusTab<ListFilterStatus>[] = [
     { value: 'all', label: STATUS_TAB_LABELS.all, count: counts.all },
     { value: 'published', label: STATUS_TAB_LABELS.published, count: counts.published },
     { value: 'draft', label: STATUS_TAB_LABELS.draft, count: counts.draft },
     { value: 'scheduled', label: STATUS_TAB_LABELS.scheduled, count: counts.scheduled },
   ];
+  if (canPublish && (counts.review > 0 || status === 'review')) {
+    tabs.push({ value: 'review', label: REVIEW_TAB_LABEL, count: counts.review });
+  }
   if (user.can('trash.view')) {
     tabs.push({ value: 'trash', label: STATUS_TAB_LABELS.trash, count: trashCount, href: `/admin/trash?type=${type}` });
   }
@@ -149,7 +158,10 @@ export function ContentList(props: ContentListProps) {
       setTrashCount((n) => n + ids.length);
     } else {
       const next = mode === 'publish' ? 'published' : 'draft';
-      setRows((cur) => cur.map((r) => (set.has(r.id) ? { ...r, status: next } : r)));
+      // Publishing closes an open review request (publishDocument clears it on the server).
+      setRows((cur) =>
+        cur.map((r) => (set.has(r.id) ? { ...r, status: next, ...(mode === 'publish' ? { review: undefined } : {}) } : r)),
+      );
     }
     setSelected((cur) => cur.filter((id) => !set.has(id)));
   };
@@ -239,7 +251,9 @@ export function ContentList(props: ContentListProps) {
 
   const rowActions = (row: ListRow): RowAction[] => {
     const actions: RowAction[] = [{ label: 'Düzenle', href: adminHrefFor(type, row.id) }];
-    const preview = isLive(row) ? publicHrefFor(type, row.slug) : null;
+    // Rows with a draft open the draft preview (Next draft mode); published-only rows the live page.
+    const preview =
+      row.status === 'published' ? publicHrefFor(type, row.slug) : previewRouteHref({ docRef: { id: row.id, type } });
     if (preview) actions.push({ label: 'Önizle', href: preview, external: true });
     if (user.can('revisions.view')) actions.push({ label: 'Geçmiş', href: adminRevisionsHref(row.id, type) });
     if (user.can('schedule.manage')) actions.push({ label: 'Planla', href: adminScheduleHref(row.id, type) });
@@ -268,6 +282,11 @@ export function ContentList(props: ContentListProps) {
     <span className="a-lists__status">
       <StatusBadge status={r.status} />
       {r.scheduled ? <span className="a-lists__sched a-mono">{scheduleLabel(r.scheduled)}</span> : null}
+      {r.review && canPublish ? (
+        <span className="a-lists__sched a-mono" title={r.review.note ? `${r.review.name}: ${r.review.note}` : r.review.name}>
+          İnceleme bekliyor · {r.review.name}
+        </span>
+      ) : null}
     </span>
   );
 

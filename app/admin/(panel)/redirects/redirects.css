@@ -1,0 +1,109 @@
+/* Yönlendirmeler — prefix a-redirects-. Tokens and base classes come from admin.css (hairlines, no fills). */
+
+.admin .a-redirects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.admin .a-redirects-toolbar .a-search {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+}
+.admin .a-redirects-toolbar .a-tabs {
+  flex: 2 1 auto;
+}
+
+.admin .a-redirects-from {
+  display: grid;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.admin .a-redirects-from a {
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.admin .a-redirects-from a:hover,
+.admin .a-redirects-from a:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.admin .a-redirects-to {
+  overflow-wrap: anywhere;
+  color: var(--a-muted);
+}
+.admin .a-redirects-problem {
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-warn);
+}
+.admin .a-redirects-code,
+.admin .a-redirects-state {
+  font-size: var(--text-ui, 0.8125rem);
+  white-space: nowrap;
+}
+.admin .a-redirects-state.is-off {
+  color: var(--a-faint);
+}
+
+/* Form */
+.admin .a-redirects-crumb {
+  margin: 0 0 0.5rem;
+}
+.admin .a-redirects-form {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 52rem;
+}
+.admin .a-redirects-pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+.admin .a-redirects-arrow {
+  display: none;
+  color: var(--a-muted);
+  font-size: 1.25rem;
+  line-height: 1;
+}
+@media (min-width: 900px) {
+  .admin .a-redirects-pair {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+  }
+  .admin .a-redirects-arrow {
+    display: block;
+    /* Aligns with the inputs, below the label row. */
+    padding-top: 2.4rem;
+  }
+}
+.admin .a-redirects-help {
+  margin: -0.75rem 0 0;
+}
+.admin .a-redirects-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  padding-top: 1rem;
+  border-top: 1px solid var(--a-line);
+}
+.admin .a-redirects-trash {
+  margin-left: auto;
+}
+
+/* Loading */
+.admin .a-redirects-skel {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--a-line);
+}
+.admin .a-redirects-skel__row {
+  display: flex;
+  gap: 1.5rem;
+  align-items: center;
+  padding: 1rem 0.75rem;
+  border-bottom: 1px solid var(--a-line);
+}

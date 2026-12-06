@@ -59,6 +59,7 @@ import {
   createUserAction,
   deleteUserAction,
   resetUserPasswordAction,
+  resetUserTwoFactorAction,
   setUserDisabledAction,
   updateUserAction,
 } from '@/app/admin/(panel)/users/actions';
@@ -66,7 +67,7 @@ import {
 /* ── Fixtures ───────────────────────────────────────────────────────────── */
 
 const FORBIDDEN = 'Bu işlem için yetkiniz yok.';
-const SECRET_KEYS = ['passwordHash', 'tokenVersion', 'failedLogins', 'mustChangePassword'];
+const SECRET_KEYS = ['passwordHash', 'tokenVersion', 'failedLogins', 'mustChangePassword', 'totpSecret', 'totpRecovery', 'totpLastStep'];
 
 const ids = {
   admin: 'admin.user.aaaaaaaa-0000-4000-8000-000000000001',
@@ -394,5 +395,64 @@ describe('password change', () => {
     const res = await changePasswordAction({ current: 'x', next: 'new-password-123', confirm: 'new-password-123' });
     expect(res).toEqual({ ok: false, error: 'Mevcut şifre hatalı.' });
     expect(cookieSet).not.toHaveBeenCalled();
+  });
+});
+
+/* ── Two-factor flag and admin reset ────────────────────────────────────── */
+
+describe('two-factor (users module)', () => {
+  const TOTP = { totpEnabled: true, totpSecret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', totpLastStep: 5, totpRecovery: ['hash-a', 'hash-b'] };
+
+  function enable2fa(id: string) {
+    db.set(id, { ...db.get(id)!, ...TOTP, twoFactor: true } as StoredUser);
+  }
+
+  it('toUserRow exposes only the twoFactor flag, never the secret or codes', () => {
+    enable2fa(ids.editor);
+    const row = toUserRow(db.get(ids.editor)!);
+    expect(row!.twoFactor).toBe(true);
+    for (const key of Object.keys(row!)) expect(USER_ROW_KEYS as readonly string[]).toContain(key);
+    expect(JSON.stringify(row)).not.toContain(TOTP.totpSecret);
+    expect(toUserRow(db.get(ids.author)!)!.twoFactor).toBe(false);
+  });
+
+  it('an admin resets an editor: secret, codes and step removed, sessions revoked, logged', async () => {
+    enable2fa(ids.editor);
+    requireAdmin.mockResolvedValue(actor('admin'));
+    expect(await resetUserTwoFactorAction(ids.editor)).toEqual({ ok: true });
+    expect(patchOps(ids.editor)[0]).toEqual(['ifRevisionId', 'r-editor']);
+    expect(setOp(ids.editor)).toEqual({ tokenVersion: 4 });
+    const unset = patchOps(ids.editor).find((o) => o[0] === 'unset')?.[1] as string[];
+    expect(unset).toEqual(expect.arrayContaining(['totpEnabled', 'totpSecret', 'totpRecovery', 'totpLastStep', 'totpPendingSecret', 'failedLogins', 'lockedUntil']));
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ids.admin }),
+      expect.objectContaining({ action: 'two_factor_reset', targetId: ids.editor, detail: expect.stringContaining('İki adımlı') }),
+    );
+  });
+
+  it('an admin cannot reset another admin; the owner can', async () => {
+    enable2fa(ids.admin2);
+    requireAdmin.mockResolvedValue(actor('admin'));
+    expect(await resetUserTwoFactorAction(ids.admin2)).toEqual({ ok: false, error: FORBIDDEN });
+    expect(mutationCount()).toBe(0);
+    requireAdmin.mockResolvedValue(actor('owner'));
+    expect(await resetUserTwoFactorAction(ids.admin2)).toEqual({ ok: true });
+  });
+
+  it('nobody resets their own 2FA here, and editors cannot reset anyone', async () => {
+    enable2fa(ids.admin);
+    enable2fa(ids.author);
+    requireAdmin.mockResolvedValue(actor('admin'));
+    expect(await resetUserTwoFactorAction(ids.admin)).toMatchObject({ ok: false, error: expect.stringContaining('Profil') });
+    requireAdmin.mockResolvedValue(actor('editor'));
+    expect(await resetUserTwoFactorAction(ids.author)).toEqual({ ok: false, error: FORBIDDEN });
+    expect(mutationCount()).toBe(0);
+  });
+
+  it('refuses a user without 2FA and invalid ids', async () => {
+    requireAdmin.mockResolvedValue(actor('admin'));
+    expect(await resetUserTwoFactorAction(ids.author)).toMatchObject({ ok: false });
+    expect(await resetUserTwoFactorAction('drafts.x')).toMatchObject({ ok: false });
+    expect(mutationCount()).toBe(0);
   });
 });

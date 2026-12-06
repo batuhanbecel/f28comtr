@@ -10,6 +10,8 @@ import { toNameCase } from '@/lib/displayCase';
 
 import { getPendingScheduleMap, getTrashCounts } from './listStatus';
 import type { ListRow, ListType } from './lists.shared';
+import { getPendingReviewMap } from './review';
+import type { ReviewRequest } from './review.shared';
 
 export { getTrashCounts };
 
@@ -76,14 +78,31 @@ async function loadBase(type: ListType): Promise<ListRow[]> {
   }
 }
 
-/** Existing module loader mapped to ListRow[], plus each row's pending schedule. */
+/**
+ * Existing module loader mapped to ListRow[], plus each row's pending schedule
+ * and open review request (the review lookup never fails the list).
+ */
 export async function getListRows(type: ListType): Promise<ListRow[]> {
   const rows = await loadBase(type);
   if (rows.length === 0) return rows;
-  const pending = await getPendingScheduleMap(rows.map((r) => r.id));
+  const ids = rows.map((r) => r.id);
+  const [pending, reviews] = await Promise.all([
+    getPendingScheduleMap(ids),
+    getPendingReviewMap(ids).catch((err: unknown) => {
+      console.error('[admin/lists] review lookup failed', err instanceof Error ? err.message : 'unknown');
+      return new Map<string, ReviewRequest>();
+    }),
+  ]);
   return rows.map((r) => {
     const s = pending.get(r.id);
-    return s ? { ...r, scheduled: { runAt: s.runAt, action: s.action } } : r;
+    // A request only matters while there is a draft to review (a published-only row has none).
+    const rv = r.status === 'published' ? undefined : reviews.get(r.id);
+    if (!s && !rv) return r;
+    return {
+      ...r,
+      ...(s ? { scheduled: { runAt: s.runAt, action: s.action } } : {}),
+      ...(rv ? { review: { name: rv.name, at: rv.at, ...(rv.note ? { note: rv.note } : {}) } } : {}),
+    };
   });
 }
 

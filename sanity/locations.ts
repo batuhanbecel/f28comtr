@@ -72,6 +72,9 @@ export const locations: PresentationPluginOptions['resolve'] = {
     contactPageCopy: defineLocations({
       locations: [{ title: 'Contact', href: '/contact' }],
     }),
+    aboutPageCopy: defineLocations({
+      locations: [{ title: 'About', href: '/about' }],
+    }),
 
     seoOverride: defineLocations({
       select: { pageKey: 'pageKey' },

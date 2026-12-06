@@ -2,16 +2,24 @@ import 'server-only';
 
 import { createHash, randomUUID } from 'node:crypto';
 
+import type { ActivityAction } from './types';
+
 import { logActivity } from './activity';
 import { assertCan, type AdminUser } from './auth';
 import { adminClient, hasWriteToken } from './client';
 import { assertPrivateId } from './docs';
 import {
+  KVKK_MAX,
   makeSnippet,
+  maskEmail,
+  MESSAGE_EXPORT_MAX,
   MESSAGE_PAGE_SIZE,
+  messagesToCsv,
+  normalizeEmail,
   statusesOfTab,
   TRASH_RETENTION_DAYS,
   type MessageDetail,
+  type MessageExportRow,
   type MessageRow,
   type MessageStatus,
   type MessageTab,
@@ -117,15 +125,21 @@ export async function markEmailResult(id: string, sent: boolean, error?: string)
 
 const SEARCH_CLEAN = /[^\p{L}\p{N}@._\- ]+/gu;
 
+/** GROQ filter + params shared by the list and the CSV export (same tab, same search). */
+export function messageFilter(opts: { status?: MessageTab; q?: string }): { filter: string; statuses: MessageStatus[]; search: string } {
+  const statuses = statusesOfTab(opts.status ?? 'inbox');
+  const term = (opts.q ?? '').replace(SEARCH_CLEAN, ' ').trim().slice(0, 80);
+  const search = term ? `${term.split(/\s+/).join('* ')}*` : '';
+  const filter = `_type == "adminMessage" && _id in path("admin.**") && status in $statuses && ($search == "" || [name, email, subject] match $search)`;
+  return { filter, statuses, search };
+}
+
 export async function listMessages(opts: {
   status?: MessageTab;
   q?: string;
   page?: number;
 }): Promise<{ rows: MessageRow[]; total: number; page: number; pageCount: number }> {
-  const statuses = statusesOfTab(opts.status ?? 'inbox');
-  const term = (opts.q ?? '').replace(SEARCH_CLEAN, ' ').trim().slice(0, 80);
-  const search = term ? `${term.split(/\s+/).join('* ')}*` : '';
-  const filter = `_type == "adminMessage" && _id in path("admin.**") && status in $statuses && ($search == "" || [name, email, subject] match $search)`;
+  const { filter, statuses, search } = messageFilter(opts);
   const client = adminClient();
   const total = await client.fetch<number>(`count(*[${filter}])`, { statuses, search });
   const pageCount = Math.max(1, Math.ceil(total / MESSAGE_PAGE_SIZE));
@@ -238,5 +252,122 @@ export async function purgeTrashedMessages(now: Date): Promise<number> {
   const tx = client.transaction();
   for (const id of ids) tx.delete(id);
   await tx.commit();
+  return ids.length;
+}
+
+/* ── exports and KVKK requests ───────────────────────────────────────────── */
+
+const EXPORT_ACTION: ActivityAction = 'message_export';
+
+const EXPORT_PROJECTION = '{_id, name, email, subject, message, lang, status, receivedAt}';
+
+function toExportRow(d: MessageDoc): MessageExportRow {
+  return {
+    id: d._id,
+    name: d.name ?? '',
+    email: d.email ?? '',
+    subject: d.subject ?? '',
+    message: d.message ?? '',
+    status: d.status ?? 'read',
+    receivedAt: d.receivedAt ?? '',
+    ...(d.lang ? { lang: d.lang } : {}),
+  };
+}
+
+/** CSV of every message in the given tab + search (newest first, at most MESSAGE_EXPORT_MAX). */
+export async function exportMessagesCsv(
+  opts: { status?: MessageTab; q?: string },
+  actor: AdminUser,
+): Promise<{ csv: string; count: number; truncated: boolean }> {
+  assertCan(actor, 'messages.export');
+  const { filter, statuses, search } = messageFilter(opts);
+  const docs = await adminClient().fetch<MessageDoc[]>(
+    `*[${filter}] | order(receivedAt desc)[0...$max]${EXPORT_PROJECTION}`,
+    { statuses, search, max: MESSAGE_EXPORT_MAX + 1 },
+  );
+  const truncated = docs.length > MESSAGE_EXPORT_MAX;
+  const rows = docs.slice(0, MESSAGE_EXPORT_MAX).map(toExportRow);
+  logActivity(actor, {
+    action: EXPORT_ACTION,
+    targetType: 'adminMessage',
+    label: `${rows.length} mesaj`,
+    // The search term may be a sender's e-mail or name: log only that a search was used.
+    detail: `CSV dışa aktarma (${opts.status ?? 'inbox'}${opts.q?.trim() ? ', aramalı' : ''})`,
+  });
+  return { csv: messagesToCsv(rows), count: rows.length, truncated };
+}
+
+function kvkkEmail(raw: unknown): string {
+  const email = normalizeEmail(raw);
+  if (!email) throw new Error('Geçerli bir e-posta adresi girin.');
+  return email;
+}
+
+const BY_EMAIL = `_type == "adminMessage" && _id in path("admin.msg.**") && lower(email) == $email`;
+
+/** Every stored message from one address (all tabs, trash included), newest first. */
+export async function findMessagesByEmail(rawEmail: unknown, actor: AdminUser): Promise<MessageRow[]> {
+  assertCan(actor, 'messages.export');
+  const email = kvkkEmail(rawEmail);
+  const docs = await adminClient().fetch<MessageDoc[]>(
+    `*[${BY_EMAIL}] | order(receivedAt desc)[0...$max]{_id, name, email, subject, message, status, receivedAt, emailSent}`,
+    { email, max: KVKK_MAX },
+  );
+  return docs.map(toRow);
+}
+
+/** KVKK access request: everything stored for one address, as pretty JSON. Logged with a masked address. */
+export async function exportMessagesByEmail(rawEmail: unknown, actor: AdminUser): Promise<{ json: string; count: number }> {
+  assertCan(actor, 'messages.export');
+  const email = kvkkEmail(rawEmail);
+  const docs = await adminClient().fetch<(MessageDoc & { userAgent?: string })[]>(
+    `*[${BY_EMAIL}] | order(receivedAt desc)[0...$max]{_id, name, email, subject, message, lang, status, receivedAt, userAgent}`,
+    // An access request must hold everything stored, not just the first KVKK_MAX the tool lists.
+    { email, max: MESSAGE_EXPORT_MAX },
+  );
+  const payload = {
+    email,
+    exportedAt: new Date().toISOString(),
+    count: docs.length,
+    note: 'İletişim formu üzerinden gönderilen ve F28 panelinde saklanan mesajlar. IP adresleri saklanmaz (yalnızca tek yönlü özet).',
+    messages: docs.map((d) => ({ ...toExportRow(d), ...(d.userAgent ? { userAgent: d.userAgent } : {}) })),
+  };
+  logActivity(actor, {
+    action: EXPORT_ACTION,
+    targetType: 'adminMessage',
+    label: maskEmail(email),
+    detail: `KVKK erişim talebi: ${docs.length} mesaj JSON olarak dışa aktarıldı`,
+  });
+  return { json: JSON.stringify(payload, null, 2), count: docs.length };
+}
+
+/**
+ * KVKK deletion request: permanently deletes every message from one address,
+ * whatever its tab. `expected` is the count the editor confirmed (the list
+ * the tool showed); when it no longer matches (a new message arrived
+ * meanwhile) nothing is deleted. Above KVKK_MAX messages one call deletes the
+ * KVKK_MAX newest — the same rows the tool listed — and the tool lists the
+ * rest for another round.
+ */
+export async function deleteMessagesByEmail(rawEmail: unknown, expected: unknown, actor: AdminUser): Promise<number> {
+  assertCan(actor, 'messages.delete');
+  const email = kvkkEmail(rawEmail);
+  const client = adminClient();
+  const found = await client.fetch<string[]>(`*[${BY_EMAIL}] | order(receivedAt desc)[0...$max]._id`, {
+    email,
+    max: KVKK_MAX + 1,
+  });
+  if (found.length === 0) throw new Error('Bu adrese ait mesaj bulunamadı.');
+  const ids = found.slice(0, KVKK_MAX);
+  if (ids.length !== expected) throw new Error(`Mesaj sayısı değişti (şimdi ${ids.length}). Listeyi yenileyip tekrar onaylayın.`);
+  const tx = client.transaction();
+  for (const id of ids) tx.delete(assertPrivateId(id, 'admin.msg.'));
+  await tx.commit();
+  logActivity(actor, {
+    action: 'message_delete',
+    targetType: 'adminMessage',
+    label: maskEmail(email),
+    detail: `KVKK silme talebi: ${ids.length} mesaj kalıcı olarak silindi`,
+  });
   return ids.length;
 }

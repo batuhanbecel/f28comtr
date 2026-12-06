@@ -15,6 +15,7 @@ import {
   type SanityDocBase,
 } from './docs';
 import { collectRefs } from './refs';
+import { reviewDocId } from './review.shared';
 
 /**
  * Trash: "delete" in the panel moves the published document and its draft
@@ -133,6 +134,13 @@ export async function trashDocument(
       throw new Error('Belge başka yerde değişti veya yeni bir yerde kullanıldı; sayfayı yenileyip tekrar deneyin.');
     }
     throw err;
+  }
+
+  // A pending review would come back with a restore; best effort, the move itself already succeeded.
+  try {
+    await client.delete(reviewDocId(pid));
+  } catch {
+    /* no review doc, or the mock/client refused: nothing to clean up */
   }
 
   if (published) revalidateDocument(published);

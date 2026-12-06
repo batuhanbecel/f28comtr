@@ -26,15 +26,24 @@ export interface ListRow {
   /** Artists: role keys. */
   roles?: string[];
   imageCount?: number;
+  /** Open review request ("İncelemeye gönder", lib/admin/review.ts). */
+  review?: { name: string; at: string; note?: string };
 }
+
+/** List tab values: the shared statuses plus 'review' ("İnceleme bekleyen", editors+). */
+export type ListFilterStatus = ListStatus | 'review';
+
+/** Tab label for the review filter. */
+export const REVIEW_TAB_LABEL = 'İnceleme bekleyen';
 
 const fold = (s: string) => s.toLocaleLowerCase('tr');
 
 /**
  * published = status published|changed; draft = status draft; scheduled = has a
- * pending schedule. 'trash' lives on its own page, so it never matches here.
+ * pending schedule; review = has an open review request. 'trash' lives on its
+ * own page, so it never matches here.
  */
-export function filterRows(rows: ListRow[], opts: { status: ListStatus; q: string }): ListRow[] {
+export function filterRows(rows: ListRow[], opts: { status: ListFilterStatus; q: string }): ListRow[] {
   const q = fold((opts.q ?? '').trim());
   return rows.filter((row) => {
     switch (opts.status) {
@@ -46,6 +55,9 @@ export function filterRows(rows: ListRow[], opts: { status: ListStatus; q: strin
         break;
       case 'scheduled':
         if (!row.scheduled) return false;
+        break;
+      case 'review':
+        if (!row.review) return false;
         break;
       case 'trash':
         return false;
@@ -72,6 +84,13 @@ export function countByStatus(rows: ListRow[]): {
     if (row.scheduled) scheduled++;
   }
   return { all: rows.length, published, draft, scheduled };
+}
+
+/** Rows with an open review request (the "İnceleme bekleyen" tab count). */
+export function countReview(rows: ListRow[]): number {
+  let n = 0;
+  for (const row of rows) if (row.review) n++;
+  return n;
 }
 
 export function paginate<T>(

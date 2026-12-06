@@ -5,11 +5,13 @@ import { notFound } from 'next/navigation';
 import { requireCapability } from '@/lib/admin/auth';
 import { docLabel, getDocWithDraft, isContentDocId, type SanityDocBase } from '@/lib/admin/docs';
 import { getPageDoc, SITE_ASSETS_FIELDS, SITE_ASSETS_TYPE } from '@/lib/admin/pageFields';
+import { diffDocuments, diffRefs, unchangedKeys, type ChangeStatus } from '@/lib/admin/diff';
 import { fieldLabel, summarizeValue, topLevelDiff } from '@/lib/admin/restore.shared';
 import {
   isRevisionType,
   listRevisions,
   loadRevisionDoc,
+  resolveRefLabels,
   type RevisionItem,
   type RevisionList,
   type RevisionSourceRef,
@@ -19,12 +21,28 @@ import { adminHrefFor, adminRevisionsHref, TYPE_LABELS } from '@/lib/admin/route
 import { ButtonLink } from '../../../_ui/Button';
 import { EmptyState } from '../../../_ui/EmptyState';
 import { PageHeader } from '../../../_ui/PageHeader';
+import { changeSummary, FieldDiffCell, type DiffContext } from './FieldDiff';
 import { RestoreRevisionButton } from './RestoreRevisionButton';
 import '../revisions.css';
 
 export const metadata: Metadata = { title: 'Geçmiş' };
 
-type SearchParams = { type?: string | string[]; rev?: string | string[]; d?: string | string[]; snap?: string | string[] };
+type SearchParams = {
+  type?: string | string[];
+  rev?: string | string[];
+  d?: string | string[];
+  snap?: string | string[];
+  /** Compare against: 'published' (when a draft exists) or the current draft (default). */
+  vs?: string | string[];
+  /** '1' also lists the fields that did not change. */
+  all?: string | string[];
+};
+
+type Target = 'draft' | 'published';
+interface ViewOpts {
+  vs: Target;
+  all: boolean;
+}
 
 const RETENTION_NOTE = 'Sanity geçmişi plana göre 3–365 gün saklar. Panel ayrıca her yayının son 20 kopyasını tutar.';
 
@@ -44,10 +62,18 @@ function formatTime(iso: string): string {
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-function itemHref(id: string, type: string, item: RevisionItem): string {
+function viewQuery(view: ViewOpts): string {
+  return `${view.vs === 'published' ? '&vs=published' : ''}${view.all ? '&all=1' : ''}`;
+}
+
+function itemHref(id: string, type: string, item: RevisionItem | null, view: ViewOpts): string {
   const base = adminRevisionsHref(id, type);
-  if (item.kind === 'snapshot') return `${base}&snap=${encodeURIComponent(item.key)}`;
-  return `${base}&rev=${encodeURIComponent(item.rev)}&d=${encodeURIComponent(item.docId)}`;
+  const sel = !item
+    ? ''
+    : item.kind === 'snapshot'
+      ? `&snap=${encodeURIComponent(item.key)}`
+      : `&rev=${encodeURIComponent(item.rev)}&d=${encodeURIComponent(item.docId)}`;
+  return `${base}${sel}${viewQuery(view)}`;
 }
 
 function sameItem(a: RevisionItem, b: RevisionItem): boolean {
@@ -84,7 +110,20 @@ function labelResolver(type: string): (key: string) => string {
   return (key) => titles.get(key) ?? fieldLabel(type, key);
 }
 
-const KIND_LABEL = { added: 'Eklenecek', removed: 'Kaldırılacak', changed: 'Değişecek' } as const;
+/** Field-path label: "Künye › Fotoğrafçılar". */
+function pathLabel(type: string, path: string[], resolveTop: (key: string) => string): string {
+  return path.map((seg, i) => (i === 0 ? resolveTop(seg) : fieldLabel(type, seg))).join(' › ');
+}
+
+/** Restore wording against the draft; neutral wording against the published copy (restore writes the draft). */
+const KIND_LABEL: Record<Target, Record<ChangeStatus, string>> = {
+  draft: { added: 'Eklenecek', removed: 'Kaldırılacak', changed: 'Değişecek' },
+  published: { added: 'Yalnızca bu sürümde', removed: 'Yalnızca yayında', changed: 'Farklı' },
+};
+const ONLY_LABELS: Record<Target, Pick<DiffContext, 'onlyBefore' | 'onlyAfter'>> = {
+  draft: { onlyBefore: 'Kaldırılacak', onlyAfter: 'Eklenecek' },
+  published: { onlyBefore: 'Yalnızca yayında', onlyAfter: 'Yalnızca bu sürümde' },
+};
 
 export default async function RevisionsPage({
   params,
@@ -100,7 +139,7 @@ export default async function RevisionsPage({
   const type = first(sp.type);
   if (!isContentDocId(id) || !isRevisionType(type)) notFound();
 
-  const { doc: current, published } = await getDocWithDraft<Record<string, unknown>>(id);
+  const { doc: current, published, hasDraft } = await getDocWithDraft<Record<string, unknown>>(id);
   if (!current) notFound();
   if (current._type !== type || (published && published._type !== type)) notFound();
 
@@ -129,14 +168,20 @@ export default async function RevisionsPage({
   }
 
   const resolveLabel = labelResolver(type);
-  const diff = revisionDoc
-    ? topLevelDiff(current, revisionDoc, ['orderRank']).map((d) => ({
-        ...d,
-        label: resolveLabel(d.key),
-        beforeText: summarizeValue(d.before),
-        afterText: summarizeValue(d.after),
-      }))
-    : [];
+  // What the selected revision is compared with: the current draft (what a restore overwrites) or the published copy.
+  const canChooseTarget = hasDraft && Boolean(published);
+  const view: ViewOpts = { vs: canChooseTarget && first(sp.vs) === 'published' ? 'published' : 'draft', all: first(sp.all) === '1' };
+  const target = view.vs === 'published' && published ? published : current;
+  const targetName = view.vs === 'published' ? 'Yayında' : hasDraft ? 'Şimdi (taslak)' : 'Şimdi';
+
+  // The restore button works on the draft, whatever the view compares.
+  const restoreDiff = revisionDoc ? topLevelDiff(current, revisionDoc, ['orderRank']) : [];
+  const IGNORE = ['orderRank'];
+  const entries = revisionDoc ? diffDocuments(target, revisionDoc, { ignore: IGNORE }) : [];
+  const changedTop = new Set(entries.map((e) => e.path[0])).size;
+  const sameKeys = revisionDoc && view.all ? unchangedKeys(target, revisionDoc, entries, IGNORE) : [];
+  const refs = diffRefs(entries);
+  const ctx: DiffContext = { refLabels: await resolveRefLabels(refs.refIds), ...ONLY_LABELS[view.vs] };
 
   return (
     <div className="a-page rv-page">
@@ -181,7 +226,7 @@ export default async function RevisionsPage({
                 return (
                   <li key={key}>
                     <Link
-                      href={itemHref(id, type, item)}
+                      href={itemHref(id, type, item, view)}
                       className={`rv-item ${isCurrent ? 'is-current' : ''}`}
                       aria-current={isCurrent ? 'true' : undefined}
                       scroll={false}
@@ -215,40 +260,103 @@ export default async function RevisionsPage({
               )}
             </h2>
 
+            {selected && revisionDoc ? (
+              <div className="rv-switches">
+                {canChooseTarget ? (
+                  <nav className="rv-switch" aria-label="Karşılaştırılan içerik">
+                    <span className="a-faint">Karşılaştır:</span>
+                    <Link
+                      href={itemHref(id, type, selected, { ...view, vs: 'draft' })}
+                      aria-current={view.vs === 'draft' ? 'true' : undefined}
+                      className="rv-switch__opt"
+                      scroll={false}
+                      replace
+                    >
+                      Taslak
+                    </Link>
+                    <Link
+                      href={itemHref(id, type, selected, { ...view, vs: 'published' })}
+                      aria-current={view.vs === 'published' ? 'true' : undefined}
+                      className="rv-switch__opt"
+                      scroll={false}
+                      replace
+                    >
+                      Yayındaki
+                    </Link>
+                  </nav>
+                ) : null}
+                <Link
+                  href={itemHref(id, type, selected, { ...view, all: !view.all })}
+                  className="a-link rv-switch__all"
+                  scroll={false}
+                  replace
+                >
+                  {view.all ? 'Yalnızca değişen alanlar' : 'Değişmeyen alanları da göster'}
+                </Link>
+              </div>
+            ) : null}
+
             {revisionError ? (
               <p className="rv-alert" role="alert">
                 {revisionError}
               </p>
             ) : selected && !revisionDoc ? (
               <p className="a-muted">Bu sürümde belge içeriği yok: o anda silinmiş ya da henüz oluşturulmamış olabilir.</p>
-            ) : diff.length === 0 ? (
-              <p className="a-muted">Bu sürüm şimdiki içerikle aynı.</p>
+            ) : entries.length === 0 ? (
+              <p className="a-muted">Bu sürüm {view.vs === 'published' ? 'yayındaki içerikle' : 'şimdiki içerikle'} aynı.</p>
             ) : (
               <>
                 <p className="a-muted">
-                  Geri yüklenirse değişecek alanlar: <span className="a-mono">{diff.length}</span>. Sıralama (orderRank) geri
-                  alınmaz.
+                  {view.vs === 'published' ? 'Yayındakinden farklı alanlar' : 'Geri yüklenirse değişecek alanlar'}:{' '}
+                  <span className="a-mono">{changedTop}</span>. Sıralama (orderRank) karşılaştırılmaz ve geri alınmaz.
+                </p>
+                <p className="a-hint rv-legend">
+                  <del className="rv-w rv-w--del">Üstü çizili</del> yalnızca {view.vs === 'published' ? 'yayında' : 'şimdiki içerikte'},{' '}
+                  <ins className="rv-w rv-w--add">vurgulu</ins> yalnızca bu sürümde.
                 </p>
                 <table className="a-table rv-diff">
-                  <caption className="a-sr">Şimdiki içerik ile seçili sürüm arasındaki farklar</caption>
+                  <caption className="a-sr">
+                    {targetName} ile seçili sürüm arasındaki alan farkları
+                  </caption>
                   <thead>
                     <tr>
                       <th scope="col">Alan</th>
-                      <th scope="col">Şimdi</th>
+                      <th scope="col">{targetName}</th>
                       <th scope="col">Bu sürüm</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {diff.map((d) => (
-                      <tr key={d.key}>
-                        <th scope="row">
-                          <span className="rv-diff__field">{d.label}</span>
-                          <span className={`rv-diff__kind rv-diff__kind--${d.kind}`}>{KIND_LABEL[d.kind]}</span>
-                        </th>
-                        <td className="rv-diff__before">{d.beforeText}</td>
-                        <td className="rv-diff__after">{d.afterText}</td>
-                      </tr>
-                    ))}
+                    {entries.map((e) => {
+                      const summary = changeSummary(e.change);
+                      return (
+                        <tr key={e.path.join('.')} className="rv-diff__row rv-diff__row--changed">
+                          <th scope="row">
+                            <span className="rv-diff__field">{pathLabel(type, e.path, resolveLabel)}</span>
+                            <span className={`rv-diff__kind rv-diff__kind--${e.status}`}>{KIND_LABEL[view.vs][e.status]}</span>
+                            {summary ? <span className="rv-diff__kind a-mono">{summary}</span> : null}
+                          </th>
+                          <td className="rv-diff__before">
+                            <FieldDiffCell change={e.change} side="before" ctx={ctx} />
+                          </td>
+                          <td className="rv-diff__after">
+                            <FieldDiffCell change={e.change} side="after" ctx={ctx} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {sameKeys.map((key) => {
+                      const text = summarizeValue(target[key]);
+                      return (
+                        <tr key={`same-${key}`} className="rv-diff__row rv-diff__row--same">
+                          <th scope="row">
+                            <span className="rv-diff__field">{resolveLabel(key)}</span>
+                            <span className="rv-diff__kind">Aynı</span>
+                          </th>
+                          <td>{text}</td>
+                          <td>{text}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </>
@@ -260,11 +368,11 @@ export default async function RevisionsPage({
                 type={type}
                 source={toSourceRef(selected)}
                 editorHref={editorHref}
-                disabled={!revisionDoc || diff.length === 0}
+                disabled={!revisionDoc || restoreDiff.length === 0}
                 disabledHint={
                   !revisionDoc
                     ? 'Bu sürüm geri yüklenemez.'
-                    : diff.length === 0
+                    : restoreDiff.length === 0
                       ? 'Geri yüklenecek fark yok.'
                       : undefined
                 }

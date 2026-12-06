@@ -55,8 +55,15 @@ export function pathsForDocument(doc: RevalidateDoc): string[] {
     case 'contactPageCopy':
       return ['/contact'];
 
+    case 'aboutPageCopy':
+      return ['/about'];
+
     case 'seoOverride':
       return seoPagePaths(doc.pageKey);
+
+    // Served by proxy.ts from a 60 s in-memory cache; no page to revalidate.
+    case 'redirect':
+      return [];
 
     default:
       return [];

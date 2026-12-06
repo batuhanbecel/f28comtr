@@ -1,0 +1,109 @@
+/* Profile: two-factor authentication (security pack). Builds on admin.css tokens: hairlines, no fills, mono codes. */
+
+.admin .a-tfa {
+  display: grid;
+  gap: 1.25rem;
+  max-width: 44rem;
+}
+
+.admin .a-tfa-note {
+  margin: 0;
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-left: 2px solid var(--a-line-strong);
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-tfa-note--warn {
+  border-left-color: var(--a-warn);
+}
+
+.admin .a-tfa-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.admin .a-tfa-setup {
+  display: grid;
+  gap: 1.5rem;
+}
+.admin .a-tfa-steps {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: tfa;
+}
+.admin .a-tfa-steps > li {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--a-line);
+  counter-increment: tfa;
+}
+.admin .a-tfa-steps > li::before {
+  content: counter(tfa, decimal-leading-zero);
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-caption, 0.6875rem);
+  color: var(--a-faint);
+}
+.admin .a-tfa-steps p {
+  margin: 0;
+}
+
+.admin .a-tfa-secret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.admin .a-tfa-secret__value {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: clamp(1rem, 2.4vw, 1.25rem);
+  letter-spacing: 0.06em;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--a-line-strong);
+  user-select: all;
+  word-break: break-all;
+}
+
+.admin .a-tfa-otp {
+  max-width: 12rem;
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
+}
+
+.admin .a-tfa-codes {
+  display: grid;
+  gap: 1rem;
+  padding: 1.5rem 0;
+  border-top: 1px solid var(--a-line-strong);
+  border-bottom: 1px solid var(--a-line-strong);
+}
+.admin .a-tfa-codes p {
+  margin: 0;
+}
+.admin .a-tfa-codes__list {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 0.5rem 2.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.0625rem;
+  letter-spacing: 0.04em;
+  user-select: all;
+}
+@media (max-width: 479px) {
+  .admin .a-tfa-codes__list {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin .a-tfa-row {
+  margin-top: 1rem;
+}

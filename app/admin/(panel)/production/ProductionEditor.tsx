@@ -1,21 +1,23 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import Image from '@/components/Image';
 import { assetUrl } from '@/lib/admin/image';
-import type { ProductionForm } from '@/lib/admin/production.shared';
+import type { ProductionEditorForm, ProductionSeoForm } from '@/lib/admin/workSeo.shared';
 import type { ArtistOption, DocStatus } from '@/lib/admin/types';
 import { coverSizes } from '@/lib/imageSizes';
+import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX, SITE_TITLE_SUFFIX } from '@/lib/seoFields.shared';
 
 import { checkSlugAvailable } from '../../_lib/actions';
 import { EditorLayout, EditorSection } from '../../_ui/EditorLayout';
-import { NumberField, TextField } from '../../_ui/Field';
+import { NumberField, SelectField, TextField } from '../../_ui/Field';
 import { Icon } from '../../_ui/Icon';
 import { ImageGrid } from '../../_ui/ImageGrid';
 import { LocalizedField } from '../../_ui/LocalizedField';
 import { ReferencePicker } from '../../_ui/ReferencePicker';
+import { SerpPreview } from '../../_ui/SerpPreview';
 import { SlugField } from '../../_ui/SlugField';
 import { useToast } from '../../_ui/Toast';
 import { useDocumentEditor } from '../../_ui/useDocumentEditor';
@@ -35,7 +37,7 @@ export function ProductionEditor({
   artists,
 }: {
   id: string;
-  initial: ProductionForm;
+  initial: ProductionEditorForm;
   status: DocStatus;
   exists: boolean;
   artists: ArtistOption[];
@@ -43,7 +45,7 @@ export function ProductionEditor({
   const router = useRouter();
   const toast = useToast();
 
-  const editor = useDocumentEditor<ProductionForm>({
+  const editor = useDocumentEditor<ProductionEditorForm>({
     initial,
     initialStatus: status,
     exists,
@@ -63,6 +65,8 @@ export function ProductionEditor({
   }, [editor.exists, id]);
 
   const checkSlug = useCallback((slug: string) => checkSlugAvailable('productionProject', slug, id), [id]);
+  const setSeo = (patch: Partial<ProductionSeoForm>) => set('seo', { ...v.seo, ...patch });
+  const [serpLang, setSerpLang] = useState<'tr' | 'en'>('tr');
 
   const problems: string[] = [];
   if (!v.brand.trim()) problems.push('Marka zorunlu.');
@@ -196,6 +200,58 @@ export function ProductionEditor({
           onChange={(x) => set('photographers', x)}
         />
         <ReferencePicker label="Retoucher’lar" options={artists} role="RETOUCHER" value={v.retouchers} onChange={(x) => set('retouchers', x)} />
+      </EditorSection>
+
+      <EditorSection index="04" title="SEO">
+        <p className="a-hint">
+          İsteğe bağlı. Boş alanlarda detay sayfası “Marka — Başlık”, kısa açıklama ve kapak görselini kullanır.
+        </p>
+        <LocalizedField
+          label="Arama başlığı"
+          value={v.seo.title}
+          onChange={(x) => setSeo({ title: x })}
+          maxLength={SEO_TITLE_MAX}
+          hint={`Site adı eki (“${SITE_TITLE_SUFFIX.trim()}”) otomatik eklenir.`}
+        />
+        <LocalizedField
+          label="Arama açıklaması"
+          multiline
+          rows={3}
+          value={v.seo.description}
+          onChange={(x) => setSeo({ description: x })}
+          maxLength={SEO_DESCRIPTION_MAX}
+          hint="Meta açıklama. 150–160 karakter idealdir."
+        />
+        <ImageGrid
+          label="Paylaşım görseli (OG)"
+          hint="Sosyal medyada paylaşılınca görünür. 1200×630 önerilir; boşsa kapak görseli kullanılır."
+          max={1}
+          value={v.seo.ogImage ? [v.seo.ogImage] : []}
+          onChange={(next) => setSeo({ ogImage: next[0] ?? null })}
+        />
+        <SelectField<'tr' | 'en'>
+          label="Önizleme dili"
+          layout="segmented"
+          value={serpLang}
+          onChange={setSerpLang}
+          options={[
+            { value: 'tr', label: 'Türkçe' },
+            { value: 'en', label: 'İngilizce' },
+          ]}
+        />
+        <SerpPreview
+          path={`/production/works/${v.slug || 'slug'}`}
+          title={v.seo.title?.[serpLang] ?? ''}
+          description={v.seo.description?.[serpLang] ?? ''}
+          fallbackTitle={title}
+          fallbackDescription={
+            v.description?.[serpLang] ||
+            v.description?.en ||
+            v.description?.tr ||
+            (v.brand ? `${v.brand} · Production by f/2.8` : '')
+          }
+          titleSuffix={SITE_TITLE_SUFFIX}
+        />
       </EditorSection>
     </EditorLayout>
   );

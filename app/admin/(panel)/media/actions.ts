@@ -11,6 +11,7 @@ import {
   type MediaMeta,
   type MediaPage,
 } from '@/lib/admin/media.shared';
+import { planReplace, replaceAsset, type ReplacePlan } from '@/lib/admin/mediaReplace';
 import type { ActionResult, BulkResult } from '@/lib/admin/types';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen hata.');
@@ -100,5 +101,27 @@ export async function bulkDeleteMediaAction(ids: string[]): Promise<BulkResult &
     return await bulkDeleteUnused(ids, user);
   } catch (e) {
     return { ok: false, done: [], failed: [], error: message(e) };
+  }
+}
+
+/** "Görseli değiştir", step 1: how many documents reference the old asset (nothing is written). */
+export async function planReplaceMediaAction(oldId: string, newId: string): Promise<ActionResult<ReplacePlan>> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'media.replace');
+    return { ok: true, data: await planReplace(oldId, newId, user) };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Step 2, after the confirm: re-point every reference in one transaction. */
+export async function replaceMediaAction(oldId: string, newId: string, expectedDocs: number): Promise<ActionResult<ReplacePlan>> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'media.replace');
+    return { ok: true, data: await replaceAsset(oldId, newId, expectedDocs, user) };
+  } catch (e) {
+    return { ok: false, error: message(e) };
   }
 }

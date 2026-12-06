@@ -1,0 +1,42 @@
+/* Sign-in, two-factor step, forgot / reset password (security pack). Builds on admin.css auth tokens: hairlines, no fills. */
+
+.admin .a-login-notice {
+  margin: 0;
+  padding: 0.75rem 0 0.75rem 1rem;
+  border-left: 2px solid var(--a-line-strong);
+  color: var(--a-muted);
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-login-notice--warn {
+  border-left-color: var(--a-warn);
+}
+
+/* Text links on the auth screens get a full 44px target. */
+.admin .a-login-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+.admin .a-login-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.admin .a-login-alt {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-muted);
+}
+.admin .a-login-alt form {
+  margin: 0;
+}
+
+.admin .a-login-otp {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  letter-spacing: 0.3em;
+}

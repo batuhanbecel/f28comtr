@@ -19,7 +19,7 @@ export function ServiceWorkerRegister() {
       return;
     }
 
-    navigator.serviceWorker.register('/sw.js?v=4').catch(() => {});
+    navigator.serviceWorker.register('/sw.js?v=5').catch(() => {});
   }, []);
 
   return null;

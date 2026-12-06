@@ -4,9 +4,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 
-import { MESSAGE_TABS, type MessageRow, type MessageStatus, type MessageTab } from '@/lib/admin/messages.shared';
+import {
+  exportFileName,
+  MESSAGE_EXPORT_MAX,
+  MESSAGE_TABS,
+  replyHref,
+  type MessageRow,
+  type MessageStatus,
+  type MessageTab,
+} from '@/lib/admin/messages.shared';
 
 import { BulkBar, type BulkAction } from '../../_ui/BulkBar';
+import { Button } from '../../_ui/Button';
 import { ListTable, type ListColumn } from '../../_ui/ListTable';
 import { Pagination } from '../../_ui/Pagination';
 import { RelativeTime } from '../../_ui/RelativeTime';
@@ -16,7 +25,8 @@ import { StatusTabs } from '../../_ui/StatusTabs';
 import { useToast } from '../../_ui/Toast';
 import { useAdminUser } from '../../_ui/useAdminUser';
 import { useListState } from '../../_ui/useListState';
-import { deleteMessagesAction, setMessageStatusAction } from './actions';
+import { deleteMessagesAction, exportMessagesCsvAction, setMessageStatusAction } from './actions';
+import { downloadText } from './download';
 
 export function MessagesList({
   rows,
@@ -40,6 +50,33 @@ export function MessagesList({
   const [selected, setSelected] = useState<string[]>([]);
   const canManage = user.can('messages.manage');
   const canDelete = user.can('messages.delete');
+  const canExport = user.can('messages.export');
+  const [exporting, setExporting] = useState(false);
+
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const res = await exportMessagesCsvAction({ status: tab, q });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      if (res.data.count === 0) {
+        toast.error('Bu filtrede dışa aktarılacak mesaj yok.');
+        return;
+      }
+      downloadText(exportFileName('mesajlar', 'csv'), res.data.csv, 'text/csv');
+      toast.success(
+        res.data.truncated
+          ? `İlk ${MESSAGE_EXPORT_MAX} mesaj indirildi; aramayı daraltıp tekrar deneyin.`
+          : `${res.data.count} mesaj CSV olarak indirildi.`,
+      );
+    } catch {
+      toast.error('Dışa aktarılamadı. Bağlantıyı kontrol edip tekrar deneyin.');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const move = async (ids: string[], status: MessageStatus, done: string) => {
     const res = await setMessageStatusAction(ids, status);
@@ -93,6 +130,7 @@ export function MessagesList({
 
   const rowActions = (r: MessageRow): RowAction[] => {
     const actions: RowAction[] = [{ label: 'Aç', href: `/admin/messages/${encodeURIComponent(r.id)}` }];
+    if (r.email && tab !== 'trash') actions.push({ label: 'Yanıtla', href: replyHref(r.email, r.subject) });
     if (!canManage) return actions;
     if (tab === 'trash') {
       actions.push({ label: 'Geri al', onSelect: () => void move([r.id], 'read', 'Geri alındı') });
@@ -142,6 +180,16 @@ export function MessagesList({
       />
       <div className="msg-toolbar">
         <SearchInput value={q} onChange={list.setQ} label="Mesajlarda ara" placeholder="Ad, e-posta veya konu…" />
+        {canExport ? (
+          <div className="msg-toolbar__end">
+            <Button variant="secondary" disabled={exporting} onClick={() => void exportCsv()}>
+              {exporting ? 'Hazırlanıyor…' : 'CSV indir'}
+            </Button>
+            <Link className="a-btn a-btn--ghost" href="/admin/messages/kvkk">
+              KVKK aracı
+            </Link>
+          </div>
+        ) : null}
       </div>
       <ListTable
         caption="Mesajlar"

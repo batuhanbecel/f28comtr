@@ -4,9 +4,12 @@ import { after } from 'next/server';
 
 import { pruneActivity } from './activity';
 import { adminClient } from './client';
+import { purgeStaleLocks } from './locks';
+import { purgeStaleReviews } from './review';
 import { purgeLoginGuards } from './loginGuard';
 import { purgeTrashedMessages } from './messages';
 import { runDueSchedules } from './schedule';
+import { purgeShareLinks } from './share';
 import { purgeExpiredTrash } from './trashCore';
 
 /**
@@ -43,6 +46,9 @@ export async function runAllJobs(now: Date): Promise<Record<string, number | str
     ['activity', async () => void (result.activity = await pruneActivity(now))],
     ['guards', async () => void (result.guards = await purgeLoginGuards(now))],
     ['messages', async () => void (result.messages = await purgeTrashedMessages(now))],
+    ['shares', async () => void (result.shares = await purgeShareLinks(now))],
+    ['locks', async () => void (result.locks = await purgeStaleLocks(now))],
+    ['reviews', async () => void (result.reviews = await purgeStaleReviews())],
   ];
   for (const [name, job] of jobs) {
     try {

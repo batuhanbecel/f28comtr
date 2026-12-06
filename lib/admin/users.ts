@@ -6,6 +6,7 @@ import { logActivity } from './activity';
 import { FORBIDDEN_MESSAGE, type AdminUser } from './auth';
 import { adminClient } from './client';
 import { assertPrivateId } from './docs';
+import { releaseLocksOf } from './locks';
 import { generateTempPassword, hashPassword, passwordProblem, verifyPassword } from './password';
 import {
   assignableRoles,
@@ -46,12 +47,15 @@ interface UserDoc {
   _createdAt?: string;
   tokenVersion?: number;
   passwordHash?: string;
+  /** Projected flag: totpEnabled with a stored secret (the secret itself is never read here). */
+  twoFactor?: boolean;
 }
 
 type Actor = Pick<AdminUser, 'id' | 'name' | 'role'>;
 
-const LIST_QUERY = `*[_type=="adminUser" && _id in path("admin.user.**")] | order(name asc){_id,name,email,role,disabled,lockedUntil,lastLoginAt,createdAt,_createdAt}`;
-const DOC_QUERY = `*[_id==$id && _type=="adminUser"][0]{_id,_rev,name,email,role,disabled,lockedUntil,lastLoginAt,createdAt,_createdAt,tokenVersion}`;
+const TWO_FACTOR_FLAG = '"twoFactor": totpEnabled == true && defined(totpSecret)';
+const LIST_QUERY = `*[_type=="adminUser" && _id in path("admin.user.**")] | order(name asc){_id,name,email,role,disabled,lockedUntil,lastLoginAt,createdAt,_createdAt,${TWO_FACTOR_FLAG}}`;
+const DOC_QUERY = `*[_id==$id && _type=="adminUser"][0]{_id,_rev,name,email,role,disabled,lockedUntil,lastLoginAt,createdAt,_createdAt,tokenVersion,${TWO_FACTOR_FLAG}}`;
 const AUTH_QUERY = `*[_id==$id && _type=="adminUser"][0]{_id,_rev,email,role,tokenVersion,passwordHash}`;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -81,6 +85,7 @@ export function toUserRow(doc: Omit<UserDoc, '_rev'> & { _rev?: string }, now: n
     role: doc.role,
     disabled: Boolean(doc.disabled),
     locked: Number.isFinite(lockedUntil) && lockedUntil > now,
+    twoFactor: doc.twoFactor === true,
     createdAt: doc.createdAt || doc._createdAt || '',
   };
   if (doc.lastLoginAt) row.lastLoginAt = doc.lastLoginAt;
@@ -212,6 +217,13 @@ export async function setDisabled(id: string, disabled: boolean, actor: Actor): 
       .patch(doc._id, (p) => p.ifRevisionId(doc._rev).set({ disabled: Boolean(disabled), tokenVersion: tv }))
       .commit({ visibility: 'sync' }),
   );
+  if (disabled) {
+    try {
+      await releaseLocksOf(doc._id);
+    } catch (err) {
+      console.error('[admin] lock release failed', err instanceof Error ? err.message : 'unknown');
+    }
+  }
   log(actor, disabled ? 'user_disable' : 'user_enable', doc);
 }
 
@@ -233,6 +245,11 @@ export async function resetPassword(id: string, actor: Actor): Promise<string> {
       )
       .commit({ visibility: 'sync' }),
   );
+  try {
+    await releaseLocksOf(doc._id);
+  } catch (err) {
+    console.error('[admin] lock release failed', err instanceof Error ? err.message : 'unknown');
+  }
   log(actor, 'password_reset', doc);
   return tempPassword;
 }

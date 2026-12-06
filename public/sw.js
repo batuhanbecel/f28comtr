@@ -1,9 +1,11 @@
-const CACHE_NAME = 'f28-v4';
+const CACHE_NAME = 'f28-v5';
 const PRECACHE = ['/', '/production', '/ai-powered', '/portfolios', '/about'];
 
-function shouldSkipCache(url: URL): boolean {
+function shouldSkipCache(url) {
   if (url.pathname.startsWith('/admin') || url.pathname.startsWith('/api/')) return true;
   if (url.pathname.startsWith('/_next/')) return true;
+  // Client preview links carry a secret token and must stop working once revoked.
+  if (url.pathname.startsWith('/preview/')) return true;
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.mjs')) return true;
   return false;
 }

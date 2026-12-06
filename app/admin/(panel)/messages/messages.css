@@ -78,3 +78,37 @@
   font-size: var(--text-ui, 0.8125rem);
   color: var(--a-muted);
 }
+.admin .msg-toolbar__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+/* KVKK tool — /admin/messages/kvkk */
+.admin .msg-kvkk {
+  display: grid;
+  gap: 1.5rem;
+  max-width: 56rem;
+}
+.admin .msg-kvkk__form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+}
+.admin .msg-kvkk__form .a-field {
+  flex: 1 1 18rem;
+  margin: 0;
+}
+.admin .msg-kvkk__summary {
+  margin: 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--a-line);
+}
+.admin .msg-kvkk__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}

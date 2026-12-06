@@ -10,10 +10,17 @@ import {
   productionPublishProblems,
   sanitizeProductionFields,
 } from '@/lib/admin/production';
-import type { ProductionForm } from '@/lib/admin/production.shared';
 import { message, ORDER_RANK_RE } from '@/lib/admin/sanitize';
 import { trashDocument } from '@/lib/admin/trashCore';
 import type { SaveResult } from '@/lib/admin/types';
+import { getWorkSeoRaw } from '@/lib/admin/workSeo';
+import {
+  hasSeoKey,
+  productionSeoToForm,
+  sanitizeProductionSeo,
+  withoutSeo,
+  type ProductionEditorForm,
+} from '@/lib/admin/workSeo.shared';
 
 interface Outcome {
   ok: boolean;
@@ -21,12 +28,14 @@ interface Outcome {
 }
 
 /** Autosave: field-level patch of the draft. A brand-new project also gets its rank. */
-export async function saveProductionDraft(id: string, fields: Partial<ProductionForm>): Promise<SaveResult> {
+export async function saveProductionDraft(id: string, fields: Partial<ProductionEditorForm>): Promise<SaveResult> {
   const user = await requireAdmin();
   try {
     assertCan(user, 'content.edit');
     assertDocId(id);
-    const clean = sanitizeProductionFields(fields);
+    const clean = sanitizeProductionFields(withoutSeo(fields));
+    // Optional per-project SEO object (lib/admin/workSeo.shared.ts); null unsets it.
+    if (hasSeoKey(fields)) clean.seo = sanitizeProductionSeo(fields.seo);
     if (!(await productionExists(id))) clean.orderRank = await newProductionRank();
     if (Object.keys(clean).length === 0) return { ok: true, savedAt: new Date().toISOString() };
     const { savedAt } = await saveDraftFields(id, PRODUCTION_TYPE, clean);
@@ -50,14 +59,14 @@ export async function publishProduction(id: string): Promise<Outcome> {
   }
 }
 
-export async function discardProductionDraft(id: string): Promise<Outcome & { values?: ProductionForm | null }> {
+export async function discardProductionDraft(id: string): Promise<Outcome & { values?: ProductionEditorForm | null }> {
   const user = await requireAdmin();
   try {
     assertCan(user, 'content.edit');
     assertDocId(id);
     await discardDraft(id, PRODUCTION_TYPE);
-    const data = await getProductionProject(id);
-    return { ok: true, values: data ? data.form : null };
+    const [data, seo] = await Promise.all([getProductionProject(id), getWorkSeoRaw(id, PRODUCTION_TYPE)]);
+    return { ok: true, values: data ? { ...data.form, seo: productionSeoToForm(seo) } : null };
   } catch (e) {
     return { ok: false, error: message(e) };
   }

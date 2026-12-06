@@ -5,7 +5,7 @@ import { apiVersion, dataset, projectId } from '@/sanity/env';
 import { logActivity } from './activity';
 import type { AdminUser } from './auth';
 import { adminClient } from './client';
-import { assertDocId, docLabel, isSlugAvailable, saveDraftFields, toDraftId, type SanityDocBase } from './docs';
+import { assertDocId, docLabel, isContentDocId, isSlugAvailable, saveDraftFields, toDraftId, type SanityDocBase } from './docs';
 import { can } from './permissions';
 import { collectRefs } from './refs';
 import { restorableFields, restoreCapability, stripMissingRefs } from './restore.shared';
@@ -31,6 +31,7 @@ export const REVISION_TYPES = [
   'homeV2PageCopy',
   'productionPageCopy',
   'contactPageCopy',
+  'aboutPageCopy',
   'siteAssets',
 ] as const;
 export type RevisionDocType = (typeof REVISION_TYPES)[number];
@@ -254,6 +255,36 @@ export async function loadRevisionDoc(pid: string, source: RevisionSourceRef): P
   }
   const snap = await getSnapshot(pid, source.index, source.key);
   return snap?.doc ?? null;
+}
+
+const REF_LABELS_MAX = 100;
+
+/**
+ * Human labels for the documents a revision diff references (artists,
+ * clients …), published copy first, then the draft. Private `admin.` ids and
+ * malformed ids are skipped; failures degrade to an empty map (the diff then
+ * shows ids).
+ */
+export async function resolveRefLabels(ids: readonly string[]): Promise<Record<string, string>> {
+  const clean = [...new Set(ids)].filter((id) => isContentDocId(id)).slice(0, REF_LABELS_MAX);
+  if (clean.length === 0) return {};
+  try {
+    const rows = await adminClient().fetch<{ _id: string; _type: string; [k: string]: unknown }[] | null>(
+      `*[(_id in $ids || _id in $draftIds) && !(_id in path("admin.**"))]{_id, _type, brand, title, fullName, name, pageKey}`,
+      { ids: clean, draftIds: clean.map(toDraftId) },
+    );
+    const published: Record<string, string> = {};
+    const drafts: Record<string, string> = {};
+    for (const row of rows ?? []) {
+      if (typeof row?._id !== 'string') continue;
+      const isDraft = row._id.startsWith('drafts.');
+      (isDraft ? drafts : published)[row._id.replace(/^drafts\./, '')] = docLabel(row, row._type);
+    }
+    return { ...drafts, ...published };
+  } catch (e) {
+    console.warn('[admin/revisions] reference labels unavailable', e instanceof Error ? e.message : 'unknown');
+    return {};
+  }
 }
 
 /**

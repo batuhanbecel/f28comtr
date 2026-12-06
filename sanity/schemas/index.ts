@@ -10,9 +10,11 @@ import { siteAssets } from './siteAssets';
 import { productionPageCopy } from './productionPageCopy';
 import { aiPoweredPageCopy } from './aiPoweredPageCopy';
 import { contactPageCopy } from './contactPageCopy';
+import { aboutPageCopy } from './aboutPageCopy';
 import { homeV2PageCopy } from './homeV2PageCopy';
 import { aiTag } from './aiTag';
 import { seoOverride } from './seoOverride';
+import { redirect } from './redirect';
 
 export const schemaTypes: SchemaTypeDefinition[] = [
   localizedString,
@@ -28,5 +30,7 @@ export const schemaTypes: SchemaTypeDefinition[] = [
   productionPageCopy,
   aiPoweredPageCopy,
   contactPageCopy,
+  aboutPageCopy,
   seoOverride,
+  redirect,
 ];

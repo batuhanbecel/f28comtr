@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { listArtistOptions } from '@/lib/admin/artists';
 import { requireCapability } from '@/lib/admin/auth';
 import { productionToForm } from '@/lib/admin/production.shared';
+import { emptyProductionSeoForm } from '@/lib/admin/workSeo.shared';
 
 import { ProductionEditor } from '../ProductionEditor';
 
@@ -13,5 +14,5 @@ export const metadata: Metadata = { title: 'Yeni proje' };
 export default async function NewProductionPage() {
   await requireCapability('content.create');
   const artists = await listArtistOptions();
-  return <ProductionEditor id={randomUUID()} initial={productionToForm(null)} status="draft" exists={false} artists={artists} />;
+  return <ProductionEditor id={randomUUID()} initial={{ ...productionToForm(null), seo: emptyProductionSeoForm() }} status="draft" exists={false} artists={artists} />;
 }

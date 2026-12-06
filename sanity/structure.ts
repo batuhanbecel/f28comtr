@@ -17,6 +17,7 @@ import {
   DocumentIcon,
   EnvelopeIcon,
   CaseIcon,
+  ArrowRightIcon,
 } from '@sanity/icons';
 
 const SINGLETONS = new Set([
@@ -26,6 +27,7 @@ const SINGLETONS = new Set([
   'productionPageCopy',
   'aiPoweredPageCopy',
   'contactPageCopy',
+  'aboutPageCopy',
 ]);
 
 /** Legacy single-document gallery — kept as a read-only archive, never offered for creation. */
@@ -142,6 +144,11 @@ export const structure: StructureResolver = (S, context) =>
                 .title('İletişim')
                 .icon(EnvelopeIcon)
                 .child(singleDoc(S, 'contactPageCopy', 'İletişim Sayfası')),
+              S.listItem()
+                .id('hakkimizda')
+                .title('Hakkımızda')
+                .icon(UsersIcon)
+                .child(singleDoc(S, 'aboutPageCopy', 'Hakkımızda Sayfası')),
             ]),
         ),
 
@@ -156,6 +163,12 @@ export const structure: StructureResolver = (S, context) =>
         .title('SEO')
         .icon(EarthGlobeIcon)
         .child(S.documentTypeList('seoOverride').title('SEO Düzenlemeleri')),
+
+      S.listItem()
+        .id('yonlendirmeler')
+        .title('Yönlendirmeler')
+        .icon(ArrowRightIcon)
+        .child(S.documentTypeList('redirect').title('Yönlendirmeler')),
 
       S.divider(),
 

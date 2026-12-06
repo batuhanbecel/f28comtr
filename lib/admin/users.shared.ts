@@ -13,12 +13,14 @@ export interface UserRow {
   role: AdminUserRole;
   disabled: boolean;
   locked: boolean;
+  /** Two-factor authentication is on (never the secret or the recovery codes). */
+  twoFactor: boolean;
   lastLoginAt?: string;
   createdAt: string;
 }
 
 /** The exact keys a UserRow may carry (tests assert nothing else leaks). */
-export const USER_ROW_KEYS = ['id', 'name', 'email', 'role', 'disabled', 'locked', 'lastLoginAt', 'createdAt'] as const;
+export const USER_ROW_KEYS = ['id', 'name', 'email', 'role', 'disabled', 'locked', 'twoFactor', 'lastLoginAt', 'createdAt'] as const;
 
 export const USER_FORM = {
   nameMax: 80,

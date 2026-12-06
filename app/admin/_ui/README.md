@@ -35,7 +35,9 @@ but the server check is the one that counts.
 ## Private namespace
 
 Admin-internal documents use ids with a dot under `admin.` (`admin.user.*`, `admin.rl.*`, `admin.log.*`,
-`admin.trash.*`, `admin.snaps.*`, `admin.schedule.*`, `admin.msg.*`, `admin.cron`). Dotted ids are invisible to the
+`admin.trash.*`, `admin.snaps.*`, `admin.schedule.*`, `admin.msg.*`, `admin.cron`, `admin.lock.*`, `admin.review.*`,
+`admin.share.*`, `admin.owner2fa`). `admin.rl.*` also holds the reset-request guards (`admin.rl.pr-*` / `admin.rl.pe-*`)
+and the owner code cap (`admin.rl.owner-2fa`), all purged by `purgeLoginGuards`. Dotted ids are invisible to the
 anonymous CDN but readable by any token — never add these types to the Studio schema or the revalidate webhook, and
 keep `!(_id in path("admin.**"))` in content queries that use `references()`.
 
@@ -48,6 +50,10 @@ keep `!(_id in path("admin.**"))` in content queries that use `references()`.
 - `discardDraft` refuses draft-only documents (`DRAFT_ONLY_DISCARD_MESSAGE`); use `trashDocument` for those.
   `unpublishDocument` refuses while any document (published or draft) references it.
 - Scheduled publishes run `publishChecks` before writing, the same checks the editor runs.
+- Never accept `f28_admin_2fa` as auth: only `verifyTwoFactorAction` reads it. `UserRow.twoFactor` is the only 2FA field
+  a client ever sees.
+- Link to `/admin/api/backup` with a plain `<a download>`, never `<Link>` — prefetch would start an export.
+- Restoring a trashed `redirect` needs `redirects.manage`, not just `trash.restore`.
 
 ## Components
 
@@ -61,7 +67,10 @@ keep `!(_id in path("admin.**"))` in content queries that use `references()`.
 | `ReferencePicker` | artists by `role` (lib/artistRoles), `max`, options from `listArtistOptions()` |
 | `ImageGrid` | `AdminImage[]`: drop/upload (3 parallel, progress), drag + move buttons, Kapak yap, remove + undo, `withAlt` |
 | `SortableList` | optimistic reorder; pass `getRank` to get a lexorank for the moved item (`onReorder(next, { id, rank })`) |
-| `useDocumentEditor` + `EditorLayout` / `EditorSection` | autosave (1.2 s, changed top-level keys only; one automatic retry after 5 s), SaveBar, Yayınla, Taslağı at, Önizle, Yayından kaldır (`onUnpublish`), Çöpe taşı (`onDelete` → `trashDocument`), Geçmiş / Planla links (`docRef {id,type}`), Ctrl/Cmd+S, Ctrl/Cmd+Enter. Buttons follow `useAdminUser().can` (content.publish / content.trash / content.unpublish); `caps` overrides the capability per button for non-content modules |
+| `useDocumentEditor` + `EditorLayout` / `EditorSection` | autosave (1.2 s, changed top-level keys only; one automatic retry after 5 s), SaveBar, Yayınla, Taslağı at, Önizle, Yayından kaldır (`onUnpublish`), Çöpe taşı (`onDelete` → `trashDocument`), Geçmiş / Planla links (`docRef {id,type}`), Ctrl/Cmd+S, Ctrl/Cmd+Enter. Buttons follow `useAdminUser().can` (content.publish / content.trash / content.unpublish); `caps` overrides the capability per button for non-content modules. Önizle → `/admin/api/preview` (draft mode), Çoğalt (`isDuplicateType`), edit-lock banner + Devral (`useEditorPresence`), İncelemeye gönder for roles without content.publish (`ReviewControls`), `ShareLinkButton`, `extraActions` slot before Önizle |
+| `LockBanner` / `ReviewRequestButton` / `ReviewBanner` / `useEditorPresence` | rendered by EditorLayout; presence = one server action `editorPresence(id, type, takeover)` (lock heartbeat every ≤90 s + review status) |
+| `ShareLinkButton` | `docRef {id,type}`. Dialog: create a no-login preview link (1/3/7/14/30 days), copy it (shown once), list and revoke links. Hidden without `preview.share` or for types other than aiWork/productionProject/photographer. Actions in `_lib/shareActions.ts` |
+| `SerpPreview` | Google-style result preview: `path`, `title`, `description`, `fallbackTitle` / `fallbackDescription` (shown and marked as default when empty), `titleSuffix`, `noindex`; length meters ~60/~160 (`serpLengthStatus`). Used by the SEO editor and both work editors |
 | `ListTable<T>` | hairline list: `rows`, `columns` (`key`, `header`, `render`, `width?`, `mono?`), `getId`, `getLabel` (names the row checkbox for screen readers — always pass it), `selectable` + `selected` + `onSelectedChange`, `rowActions(row)`, `empty`, `loading` |
 | `RowActions` | inline "Düzenle · Çöpe taşı" links (`href` / `onSelect`, `variant: 'danger'`, `external`); hover/focus, always on touch |
 | `StatusTabs` | `tabs` (`value`, `label`, `count?`, `href?`), `value`, `onChange`; labels in `STATUS_TAB_LABELS` (Tümü · Yayında · Taslak · Planlı · Çöp) |
@@ -73,9 +82,12 @@ keep `!(_id in path("admin.**"))` in content queries that use `references()`.
 | `RoleBadge`, `RelativeTime` (`formatRelative`: 'az önce', '5 dk önce', absolute Istanbul title), `DateTimeField` (Istanbul wall time ↔ UTC ISO) | |
 | `AccessDenied`, `ErrorState` (`title`, `detail`, `retry`) | |
 | `useAdminUser()` / `AdminUserProvider` | signed-in `AdminUserPublic` + `can(cap)` (provided by `AdminShell`) |
+| `app/admin/(panel)/messages/download.ts` `downloadText(name, text, mime)` | client-side Blob download for exports |
 | `StatusBadge` (`published` · `draft` · `changed` · `scheduled` → Planlı · `trash` → Çöpte), `ConfirmDialog`, `EmptyState`, `PageHeader`, `Skeleton`/`PageSkeleton`, `useToast`, `useShortcut`, `Icon` | |
 
-Server helpers for screens: `lib/admin/listStatus.ts` (`getPendingScheduleMap`, `getTrashCounts`), `lib/admin/trashCore.ts` (`trashDocument` — never call `deleteDocument` from a module), `lib/admin/docs.ts` (`publishDocument`, `publishFields`, `unpublishDocument`, `findReferrers`), `lib/admin/snapshots.ts` (`snapshotsDocId`). Housekeeping runs in `lib/admin/cronJobs.ts` (`/api/admin-cron`, Bearer `CRON_SECRET`, plus `maybeSweep()` from the panel layout).
+Server helpers for screens: `lib/admin/listStatus.ts` (`getPendingScheduleMap`, `getTrashCounts`), `lib/admin/trashCore.ts` (`trashDocument` — never call `deleteDocument` from a module), `lib/admin/docs.ts` (`publishDocument`, `publishFields`, `unpublishDocument`, `findReferrers`), `lib/admin/snapshots.ts` (`snapshotsDocId`). Housekeeping runs in `lib/admin/cronJobs.ts` (`/api/admin-cron`, Bearer `CRON_SECRET`, plus `maybeSweep()` from the panel layout; also purges stale locks and dead share links).
+
+Round 2 helpers: `lib/admin/review.ts` (`listPendingReviews`, `getPendingReviewMap`, `clearReview`), `lib/admin/locks.ts` (`heartbeatLock`, `releaseLock`, `releaseLocksOf`, `purgeStaleLocks`), `lib/admin/share.ts` (`resolveShareToken`, `purgeShareLinks`), `lib/admin/diff.ts` (pure field diff for the revisions compare view; `[]`, '' and unset count as the same empty value), `lib/admin/revisions.ts` `resolveRefLabels(ids)`, `lib/admin/health.ts` (`runHealthChecks`, `runCheck(meta, fn, ms)`, `findMissingEn`; add new localized types to `CONTENT_TYPES`), `lib/admin/cache.ts` (`purgeSiteCache`, `collectPurgePaths`), `lib/admin/backup.ts` (`createExportFilter`, `backupFilename`, `isPrivateId`), `lib/admin/paletteSearch.ts` (`searchPalette(q, user)`; to add a source: a `QUERIES` entry, its capability in `PALETTE_SOURCE_CAPS` and a label in `paletteSearch.shared.ts`), `lib/admin/mediaReplace.ts` (`planReplace` / `replaceAsset`), `lib/admin/redirects.ts` (`redirectLabel`).
 
 Uploads go to `POST /admin/api/upload` (`upload.ts`). Thumbnails use `@/components/Image` with `coverSizes` /
 fixed `sizes`; plain `<img>` only for local blob previews.

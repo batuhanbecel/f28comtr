@@ -5,6 +5,8 @@ import { listArtistOptions } from '@/lib/admin/artists';
 import { requireAdmin } from '@/lib/admin/auth';
 import { isContentDocId } from '@/lib/admin/docs';
 import { getProductionProject } from '@/lib/admin/production';
+import { getWorkSeoRaw } from '@/lib/admin/workSeo';
+import { productionSeoToForm } from '@/lib/admin/workSeo.shared';
 
 import { ProductionEditor } from '../ProductionEditor';
 
@@ -20,7 +22,11 @@ export default async function ProductionEditPage({ params }: { params: Promise<{
   await requireAdmin();
   const { id } = await params;
   if (!isContentDocId(id)) notFound();
-  const [data, artists] = await Promise.all([getProductionProject(id), listArtistOptions()]);
+  const [data, artists, seo] = await Promise.all([
+    getProductionProject(id),
+    listArtistOptions(),
+    getWorkSeoRaw(id, 'productionProject'),
+  ]);
   if (!data) notFound();
-  return <ProductionEditor key={id} id={id} initial={data.form} status={data.status} exists artists={artists} />;
+  return <ProductionEditor key={id} id={id} initial={{ ...data.form, seo: productionSeoToForm(seo) }} status={data.status} exists artists={artists} />;
 }

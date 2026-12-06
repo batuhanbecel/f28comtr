@@ -61,3 +61,179 @@
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+
+/* Liste / Takvim switch */
+.admin .sch-view {
+  display: inline-flex;
+  border: 1px solid var(--a-line-strong);
+}
+.admin .sch-view__opt {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--a-muted);
+  text-decoration: none;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .sch-view__opt + .sch-view__opt {
+  border-left: 1px solid var(--a-line-strong);
+}
+.admin .sch-view__opt:hover {
+  color: var(--a-fg);
+  background: var(--a-hover);
+}
+.admin .sch-view__opt.is-on {
+  color: var(--a-fg);
+  background: var(--a-hover);
+}
+
+/* Month calendar */
+.admin .sch-cal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  margin-bottom: 1rem;
+}
+.admin .sch-cal__head .a-h2 {
+  margin: 0;
+}
+.admin .sch-cal__count {
+  margin: 0;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .sch-cal__nav {
+  display: flex;
+  gap: 0.25rem;
+  margin-left: auto;
+}
+.admin .sch-cal__caption,
+.admin .sch-cal__date {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.admin .sch-cal__grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.admin .sch-cal__grid th {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--a-line-strong);
+  font-size: var(--text-ui, 0.8125rem);
+  font-weight: 500;
+  color: var(--a-muted);
+  text-align: left;
+}
+.admin .sch-cal__grid abbr {
+  text-decoration: none;
+}
+.admin .sch-cal__day {
+  height: 7.5rem;
+  padding: 0.4rem;
+  vertical-align: top;
+  border-bottom: 1px solid var(--a-line);
+  border-right: 1px solid var(--a-line);
+}
+.admin .sch-cal__day:last-child {
+  border-right: 0;
+}
+.admin .sch-cal__day.is-outside .sch-cal__num {
+  color: var(--a-faint);
+  opacity: 0.6;
+}
+.admin .sch-cal__num {
+  display: inline-block;
+  min-width: 1.75rem;
+  font-size: var(--text-ui, 0.8125rem);
+  color: var(--a-muted);
+}
+.admin .sch-cal__day.is-today .sch-cal__num {
+  color: var(--a-fg);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+.admin .sch-cal__items {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.admin .sch-cal__link {
+  display: block;
+  min-height: 44px;
+  padding: 0.3rem 0.4rem;
+  border-left: 2px solid var(--a-line-strong);
+  color: var(--a-fg);
+  text-decoration: none;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.admin .sch-cal__link:hover {
+  background: var(--a-hover);
+}
+.admin .sch-cal__label {
+  display: block;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin .sch-cal__meta {
+  display: block;
+  color: var(--a-muted);
+}
+.admin .sch-cal__item.is-done .sch-cal__link {
+  border-left-color: var(--a-line);
+  color: var(--a-muted);
+}
+.admin .sch-cal__item.is-failed .sch-cal__link {
+  border-left-color: var(--a-danger);
+}
+.admin .sch-cal__item.is-failed .sch-cal__meta {
+  color: var(--a-danger);
+}
+
+/* Phones: one column of the days that have items, with their full date. */
+@media (max-width: 719px) {
+  .admin .sch-cal__grid,
+  .admin .sch-cal__grid tbody,
+  .admin .sch-cal__grid tr,
+  .admin .sch-cal__day {
+    display: block;
+  }
+  .admin .sch-cal__grid thead {
+    display: none;
+  }
+  .admin .sch-cal__day {
+    height: auto;
+    border-right: 0;
+    padding: 0.75rem 0;
+  }
+  .admin .sch-cal__day.is-empty {
+    display: none;
+  }
+  .admin .sch-cal__num {
+    display: none;
+  }
+  .admin .sch-cal__date {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    font-size: var(--text-ui, 0.8125rem);
+    font-weight: 600;
+  }
+  .admin .sch-cal__label {
+    white-space: normal;
+  }
+}

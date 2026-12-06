@@ -5,6 +5,8 @@ import { getAiWork } from '@/lib/admin/aiWorks';
 import { listArtistOptions } from '@/lib/admin/artists';
 import { requireAdmin } from '@/lib/admin/auth';
 import { isContentDocId } from '@/lib/admin/docs';
+import { getWorkSeoRaw } from '@/lib/admin/workSeo';
+import { aiWorkSeoToForm } from '@/lib/admin/workSeo.shared';
 
 import { AiWorkEditor } from '../AiWorkEditor';
 
@@ -20,13 +22,13 @@ export default async function AiWorkEditPage({ params }: { params: Promise<{ id:
   await requireAdmin();
   const { id } = await params;
   if (!isContentDocId(id)) notFound();
-  const [data, artists] = await Promise.all([getAiWork(id), listArtistOptions()]);
+  const [data, artists, seo] = await Promise.all([getAiWork(id), listArtistOptions(), getWorkSeoRaw(id, 'aiWork')]);
   if (!data) notFound();
   return (
     <AiWorkEditor
       key={id}
       id={id}
-      initial={data.form}
+      initial={{ ...data.form, seo: aiWorkSeoToForm(seo) }}
       status={data.status}
       exists
       brandKey={data.brandKey}

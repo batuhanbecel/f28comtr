@@ -20,6 +20,7 @@ export const aiWork = defineType({
     { name: 'basic', title: 'Temel', default: true },
     { name: 'content', title: 'İçerik' },
     { name: 'credits', title: 'Künye & Sosyal' },
+    { name: 'seo', title: 'SEO' },
   ],
   orderings: [orderRankOrdering],
   fields: [
@@ -229,6 +230,38 @@ export const aiWork = defineType({
               options: { filter: hasRoleFilter('RETOUCHER') },
             },
           ],
+        }),
+      ],
+    }),
+    defineField({
+      group: 'seo',
+      name: 'seo',
+      title: 'SEO',
+      type: 'object',
+      description:
+        'İsteğe bağlı. Boş alanlarda detay sayfası bugünkü gibi "Marka — Başlık", açıklama ve kapak görselini kullanır.',
+      options: { collapsible: true, collapsed: false },
+      fields: [
+        defineField({
+          name: 'title',
+          title: 'Arama başlığı',
+          type: 'string',
+          description: 'Site adı eki (" | f/2.8 Production Agency") otomatik eklenir. Toplam ~60 karakter idealdir.',
+          validation: (Rule) => Rule.max(70).warning('Kısa tutmak arama sonuçlarında daha iyi görünür.'),
+        }),
+        defineField({
+          name: 'description',
+          title: 'Arama açıklaması',
+          type: 'text',
+          rows: 3,
+          description: 'Meta açıklama. 150–160 karakter idealdir.',
+          validation: (Rule) => Rule.max(170).warning('160 karakterin altında tutmak arama sonuçlarında daha iyi görünür.'),
+        }),
+        defineField({
+          name: 'ogImage',
+          title: 'Paylaşım görseli (OG)',
+          type: 'image',
+          description: 'Boşsa kapak görseli kullanılır. 1200×630 önerilir.',
         }),
       ],
     }),

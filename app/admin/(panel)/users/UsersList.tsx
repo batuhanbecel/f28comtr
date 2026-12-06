@@ -31,6 +31,7 @@ interface Row {
   role: AdminRole;
   disabled: boolean;
   locked: boolean;
+  twoFactor?: boolean;
   lastLoginAt?: string;
   owner?: true;
 }
@@ -168,7 +169,16 @@ export function UsersList({ users, ownerName }: { users: UserRow[]; ownerName: s
       width: '8rem',
       render: (row) => {
         const state = userState(row);
-        return <span className={`a-users-state a-users-state--${state}`}>{USER_STATE_LABELS[state]}</span>;
+        return (
+          <span className="a-users-name">
+            <span className={`a-users-state a-users-state--${state}`}>{USER_STATE_LABELS[state]}</span>
+            {row.twoFactor ? (
+              <span className="a-fine" title="İki adımlı doğrulama açık">
+                2FA
+              </span>
+            ) : null}
+          </span>
+        );
       },
     },
     {

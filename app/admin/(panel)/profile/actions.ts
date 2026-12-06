@@ -5,6 +5,12 @@ import { redirect } from 'next/navigation';
 
 import { requireAdmin } from '@/lib/admin/auth';
 import { ADMIN_COOKIE, createSessionToken } from '@/lib/admin/session';
+import {
+  beginTwoFactorSetup,
+  confirmTwoFactorSetup,
+  disableOwnTwoFactor,
+  regenerateRecoveryCodes,
+} from '@/lib/admin/twoFactor';
 import { changeOwnPassword, revokeSessions, updateOwnName } from '@/lib/admin/users';
 
 export type ProfileResult = { ok: true } | { ok: false; error: string };
@@ -66,4 +72,52 @@ export async function revokeOwnSessionsAction(): Promise<ProfileResult> {
   }
   (await cookies()).delete({ name: ADMIN_COOKIE, path: '/' });
   redirect('/admin/login');
+}
+
+/* ── Two-factor authentication (own account, owner included) ────────────── */
+
+/** Starts setup: returns the new secret and otpauth:// link once (not active until confirmed). */
+export async function beginTwoFactorAction(): Promise<{ ok: true; secret: string; uri: string } | { ok: false; error: string }> {
+  const user = await requireAdmin();
+  try {
+    const { secret, uri } = await beginTwoFactorSetup(user);
+    return { ok: true, secret, uri };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Confirms setup with a code from the app; returns the 8 recovery codes once. */
+export async function confirmTwoFactorAction(code: unknown): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
+  const user = await requireAdmin();
+  try {
+    const { recoveryCodes } = await confirmTwoFactorSetup(user, code);
+    return { ok: true, recoveryCodes };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Turns own 2FA off (current password required). */
+export async function disableTwoFactorAction(password: unknown): Promise<ProfileResult> {
+  const user = await requireAdmin();
+  try {
+    await disableOwnTwoFactor(user, password);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** New recovery codes (current password required); the old ones stop working. */
+export async function regenerateRecoveryCodesAction(
+  password: unknown,
+): Promise<{ ok: true; recoveryCodes: string[] } | { ok: false; error: string }> {
+  const user = await requireAdmin();
+  try {
+    const recoveryCodes = await regenerateRecoveryCodes(user, password);
+    return { ok: true, recoveryCodes };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
 }

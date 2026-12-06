@@ -6,7 +6,10 @@ import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@
 import { Footer } from '@/components/Footer';
 import { getProductionProjects, type ProductionProject } from '@/lib/cms';
 import { getServerLang } from '@/lib/serverLang';
-import { absoluteUrl } from '@/lib/siteUrl';
+import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
+import { getProductionProjectSeoFromSanity } from '@/lib/sanity.productionProjects';
+import { pickLocalized, resolveWorkSeo } from '@/lib/seoFields.shared';
+import { getCreativeWorkStructuredData, jsonLdString } from '@/lib/structuredData';
 import type { Lang } from '@/lib/translations';
 
 interface PageProps {
@@ -61,10 +64,22 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // cookies() throws DYNAMIC_SERVER_USAGE and the response becomes a 500
   const project = (await getProductionProjects()).find((p) => p.slug === slug);
   if (!project) notFound();
-  const lang = await getServerLang();
+  const [lang, seo] = await Promise.all([getServerLang(), getProductionProjectSeoFromSanity(project.id)]);
 
-  const title = `${project.brand} — ${project.title}`;
-  const description = describe(project, lang) || `${project.brand} · Production by f/2.8`;
+  // Optional per-project SEO (admin / Studio "SEO") in the visitor's language;
+  // every empty field keeps today's value.
+  const { title, description, image } = resolveWorkSeo(
+    {
+      title: pickLocalized(seo?.title, lang),
+      description: pickLocalized(seo?.description, lang),
+      ogImage: seo?.ogImage,
+    },
+    {
+      title: `${project.brand} — ${project.title}`,
+      description: describe(project, lang) || `${project.brand} · Production by f/2.8`,
+      image: project.imageSrc,
+    },
+  );
   return {
     title,
     description,
@@ -72,7 +87,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     openGraph: {
       title,
       description,
-      images: [{ url: project.imageSrc }],
+      images: image ? [{ url: image }] : undefined,
       url: absoluteUrl(`/production/works/${slug}`),
     },
   };
@@ -100,8 +115,19 @@ export default async function ProductionProjectPage({ params }: PageProps) {
     ...(project.retouchers.length ? [{ label: l.retouchers, value: <CasePeople people={project.retouchers} /> }] : []),
   ];
 
+  const creativeWorkLd = getCreativeWorkStructuredData(getSiteUrl(), {
+    url: absoluteUrl(`/production/works/${project.slug}`),
+    name: `${project.brand} — ${project.title}`,
+    description: description || undefined,
+    images: project.images.map((img) => img.src),
+    brand: project.brand || undefined,
+    year: project.year || undefined,
+    creators: [...project.photographers, ...project.retouchers].map((p) => p.fullName),
+  });
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(creativeWorkLd) }} />
       <main className="min-h-screen bg-th-bg text-th-fg">
         <CaseLayout>
           <CaseRail

@@ -76,6 +76,34 @@ export const seoOverride = defineType({
         }),
       ],
     }),
+    // Optional extras (lib/seo.ts → generatePageMetadata). Empty = today's behaviour.
+    defineField({
+      name: 'ogImage',
+      title: 'Paylaşım görseli (OG)',
+      type: 'image',
+      description:
+        'Sosyal medyada paylaşılınca görünen görsel. 1200×630 önerilir. Boşsa sitenin otomatik paylaşım görseli kullanılır.',
+    }),
+    defineField({
+      name: 'noindex',
+      title: 'Arama motorlarından gizle (noindex)',
+      type: 'boolean',
+      description: 'Açıkken sayfa Google sonuçlarında listelenmez. Emin değilseniz kapalı bırakın.',
+    }),
+    defineField({
+      name: 'canonical',
+      title: 'Kanonik adres',
+      type: 'string',
+      description:
+        'Yalnızca bu içerik başka bir adreste de yayındaysa doldurun, örn. "/production" veya "https://…". Boşsa sayfanın kendi adresi kullanılır.',
+      validation: (Rule) =>
+        Rule.custom((value) => {
+          if (typeof value !== 'string' || value.trim() === '') return true;
+          const v = value.trim();
+          if (/^\/(?!\/)\S*$/.test(v) || /^https?:\/\/\S+$/i.test(v)) return true;
+          return '"/" ile başlayan bir yol ya da https:// ile başlayan bir adres girin.';
+        }),
+    }),
   ],
   preview: {
     select: { pageKey: 'pageKey', enTitle: 'en.title', trTitle: 'tr.title' },

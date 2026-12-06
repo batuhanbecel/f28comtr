@@ -12,7 +12,8 @@ import { pathsForDocument } from '@/lib/revalidatePaths';
  *   Trigger: Create / Update / Delete
  *   Filter:  _type in ["photographer", "productionProject", "aiWork", "aiPoweredCollection", "aiPortfolioItem",
  *                       "siteAssets", "homeV2PageCopy", "productionPageCopy",
- *                       "aiPoweredPageCopy", "contactPageCopy", "seoOverride"]
+ *                       "aiPoweredPageCopy", "contactPageCopy", "aboutPageCopy", "seoOverride"]
+ *   (aboutPageCopy added in admin round 2 — update the filter in sanity.io/manage too.)
  *   Projection: { _type, "slug": slug.current, "pageKey": pageKey }
  */
 

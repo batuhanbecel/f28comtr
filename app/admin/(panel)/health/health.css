@@ -1,0 +1,152 @@
+/* Site Sağlığı — prefix a-health-. Tokens come from admin.css (hairlines, no cards). */
+
+.admin .a-health-checks {
+  display: grid;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+.admin .a-health-summary {
+  margin: 0;
+  color: var(--a-muted);
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .a-health-section {
+  display: grid;
+  gap: 0.25rem;
+}
+.admin .a-health-section__title {
+  margin: 0;
+}
+.admin .a-health-maint {
+  margin-top: 2.5rem;
+}
+
+.admin .a-health-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--a-line);
+}
+.admin .a-health-row,
+.admin .a-health-tool {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.5rem 1.25rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--a-line);
+}
+.admin .a-health-tool {
+  grid-template-columns: minmax(0, 1fr);
+}
+.admin .a-health-maint .a-health-tool:first-of-type {
+  border-top: 1px solid var(--a-line);
+}
+@media (min-width: 900px) {
+  .admin .a-health-tool {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+  }
+}
+
+.admin .a-health-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: var(--text-ui, 0.8125rem);
+  line-height: 1.5;
+}
+.admin .a-health-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+.admin .a-health-status--ok {
+  color: var(--a-ok);
+}
+.admin .a-health-status--warn {
+  color: var(--a-warn);
+}
+.admin .a-health-status--error {
+  color: var(--a-danger);
+}
+
+.admin .a-health-body {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.admin .a-health-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.admin .a-health-text {
+  margin: 0;
+  color: var(--a-muted);
+  max-width: 72ch;
+}
+.admin .a-health-fix {
+  margin: 0;
+  color: var(--a-fg);
+  max-width: 72ch;
+}
+.admin .a-health-fix__label {
+  color: var(--a-faint);
+}
+.admin .a-health-details {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  color: var(--a-faint);
+  font-size: var(--text-ui, 0.8125rem);
+  display: grid;
+  gap: 0.15rem;
+}
+.admin .a-health-links {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: grid;
+}
+.admin .a-health-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  overflow-wrap: anywhere;
+}
+
+.admin .a-health-tool__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin .a-health-restore {
+  margin-top: 0.5rem;
+}
+.admin .a-health-restore summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--a-fg);
+}
+.admin .a-health-restore summary:focus-visible {
+  outline: 2px solid var(--a-focus);
+  outline-offset: 2px;
+}
+.admin .a-health-restore[open] {
+  display: grid;
+  gap: 0.5rem;
+}
+.admin .a-health-code {
+  margin: 0;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--a-line);
+  overflow-x: auto;
+  font-size: var(--text-ui, 0.8125rem);
+  white-space: pre;
+}

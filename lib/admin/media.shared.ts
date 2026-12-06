@@ -108,3 +108,13 @@ export function formatBytes(n: number): string {
 export const IN_USE_MESSAGE = (n: number) => `Bu görsel ${n} yerde kullanılıyor; önce oradan kaldırın.`;
 export const IN_TRASH_MESSAGE =
   'Bu görsel Çöp Kutusu’ndaki bir içerikte kayıtlı; önce çöpü boşaltın veya içeriği geri yükleyin.';
+
+/** What "Görseli değiştir" would change (lib/admin/mediaReplace.ts). */
+export interface ReplacePlan {
+  /** Documents (drafts and published counted separately) that reference the old asset. */
+  docs: number;
+  /** Individual references across them. */
+  refs: number;
+  /** Distinct content items (a draft + its published copy count once). */
+  items: number;
+}

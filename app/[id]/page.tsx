@@ -19,6 +19,7 @@ import { ProductionSnapContainer } from '@/components/ProductionSnapContainer';
 import { ViewTransition } from '@/lib/ViewTransition';
 import { generatePhotographerMetadata, SITE_NAME } from '@/lib/seo';
 import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
+import { jsonLdString } from '@/lib/structuredData';
 
 export const revalidate = 60;
 
@@ -105,7 +106,7 @@ export default async function PortfolioPage({ params }: PageProps) {
     <ProductionSnapContainer snapMode="heroSnap">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }}
       />
       {/* Hero — renders immediately */}
       <section

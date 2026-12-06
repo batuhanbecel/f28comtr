@@ -8,7 +8,10 @@ import { formatRoles } from '@/lib/artistRoles';
 import { Footer } from '@/components/Footer';
 import { getAiPoweredWorks, getPageCopy } from '@/lib/cms';
 import { getServerLang } from '@/lib/serverLang';
-import { absoluteUrl } from '@/lib/siteUrl';
+import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
+import { getAiWorkSeoFromSanity } from '@/lib/sanity.aiPowered';
+import { resolveWorkSeo } from '@/lib/seoFields.shared';
+import { getCreativeWorkStructuredData, jsonLdString } from '@/lib/structuredData';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -31,14 +34,21 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   // 404 before any cookie read — see production/works/[slug]
   if (!work) notFound();
 
-  const title = [work.brand, work.title].filter(Boolean).join(' — ');
-  return {
-    title,
+  // Optional per-work SEO (admin / Studio "SEO"); every empty field keeps today's value.
+  const seo = await getAiWorkSeoFromSanity(work.id);
+  const resolved = resolveWorkSeo(seo, {
+    title: [work.brand, work.title].filter(Boolean).join(' — '),
     description: work.description || `${work.brand} · AI-powered work by f/2.8 Production`,
+    image: work.imageSrc,
+  });
+  return {
+    title: resolved.title,
+    description: resolved.description,
     openGraph: {
-      title,
-      description: work.description,
-      images: work.imageSrc ? [{ url: work.imageSrc }] : undefined,
+      title: resolved.title,
+      // Today og:description is the raw work description (may be empty)
+      description: seo?.description?.trim() ? resolved.description : work.description,
+      images: resolved.image ? [{ url: resolved.image }] : undefined,
       url: absoluteUrl(`/ai-powered/works/${slug}`),
     },
   };
@@ -137,8 +147,20 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
       meta: w.title ? w.brand : undefined,
     }));
 
+  const creativeWorkLd = getCreativeWorkStructuredData(getSiteUrl(), {
+    url: absoluteUrl(`/ai-powered/works/${slug}`),
+    name: [work.brand, work.title].filter(Boolean).join(' — '),
+    description: work.description || undefined,
+    images: work.images.map((img) => img.src),
+    brand: work.brand || undefined,
+    year: work.year || undefined,
+    keywords: work.tags,
+    creators: [...credits.aiArtists, ...credits.photographers, ...credits.retouchers].map((p) => p.fullName),
+  });
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(creativeWorkLd) }} />
       <main className="min-h-screen bg-th-bg text-th-fg">
         <CaseLayout>
           <CaseRail

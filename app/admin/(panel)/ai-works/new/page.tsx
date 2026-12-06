@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { aiWorkToForm } from '@/lib/admin/aiWork.shared';
 import { listArtistOptions } from '@/lib/admin/artists';
 import { requireCapability } from '@/lib/admin/auth';
+import { emptyAiWorkSeoForm } from '@/lib/admin/workSeo.shared';
 
 import { AiWorkEditor } from '../AiWorkEditor';
 
@@ -16,7 +17,7 @@ export default async function NewAiWorkPage() {
   return (
     <AiWorkEditor
       id={randomUUID()}
-      initial={aiWorkToForm(null)}
+      initial={{ ...aiWorkToForm(null), seo: emptyAiWorkSeoForm() }}
       status="draft"
       exists={false}
       brandKey={null}

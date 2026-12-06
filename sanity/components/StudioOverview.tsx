@@ -43,6 +43,7 @@ const WATCHED_TYPES = [
   'productionPageCopy',
   'aiPoweredPageCopy',
   'contactPageCopy',
+  'aboutPageCopy',
   'seoOverride',
 ];
 
@@ -57,6 +58,7 @@ const TYPE_LABELS: Record<string, string> = {
   productionPageCopy: 'Production sayfası',
   aiPoweredPageCopy: 'AI Powered sayfası',
   contactPageCopy: 'İletişim sayfası',
+  aboutPageCopy: 'Hakkımızda sayfası',
   seoOverride: 'SEO',
 };
 
@@ -237,6 +239,7 @@ const TYPE_ICONS: Record<string, React.ReactNode> = {
   aiPoweredPageCopy: <RobotIcon />,
   aiWork: <RobotIcon />,
   contactPageCopy: <EnvelopeIcon />,
+  aboutPageCopy: <InfoOutlineIcon />,
   seoOverride: <EarthGlobeIcon />,
   photographer: <UsersIcon />,
   productionProject: <CaseIcon />,
@@ -514,7 +517,7 @@ const SITE_PAGES: {
   { label: 'Production', path: '/production', icon: <DesktopIcon />, edit: (n) => n.edit('productionPageCopy', 'productionPageCopy') },
   { label: 'AI Powered', path: '/ai-powered', icon: <RobotIcon />, edit: (n) => n.edit('aiPoweredPageCopy', 'aiPoweredPageCopy') },
   { label: 'AI Portfolyo', path: '/ai-powered/portfolio', icon: <ImagesIcon />, edit: (n) => n.pane('ai-powered;ai-portfolyo') },
-  { label: 'Hakkımızda', path: '/about', icon: <ImageIcon />, edit: (n) => n.edit('siteAssets', 'siteAssets') },
+  { label: 'Hakkımızda', path: '/about', icon: <InfoOutlineIcon />, edit: (n) => n.edit('aboutPageCopy', 'aboutPageCopy') },
   { label: 'İletişim', path: '/contact', icon: <EnvelopeIcon />, edit: (n) => n.edit('contactPageCopy', 'contactPageCopy') },
 ];
 

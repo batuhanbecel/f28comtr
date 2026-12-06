@@ -7,6 +7,7 @@ import { pathsForDocument } from '@/lib/revalidatePaths';
 
 import { logActivity, SYSTEM_ACTOR } from './activity';
 import { adminClient } from './client';
+import { reviewDocId } from './review.shared';
 import { TYPE_LABELS } from './routes';
 import { recordSnapshot } from './snapshots';
 
@@ -79,7 +80,7 @@ export function docLabel(doc: Record<string, unknown> | null | undefined, type?:
   if (doc) {
     const brand = s(doc.brand);
     const title = s(doc.title);
-    const label = (brand && title ? `${brand} — ${title}` : null) ?? s(doc.fullName) ?? title ?? brand ?? s(doc.name) ?? s(doc.pageKey);
+    const label = (brand && title ? `${brand} — ${title}` : null) ?? s(doc.fullName) ?? title ?? brand ?? s(doc.name) ?? s(doc.pageKey) ?? (s(doc.from) ? `${s(doc.from)} → ${s(doc.to) ?? '—'}` : null);
     if (label) return label.slice(0, 200);
   }
   const t = type ?? (doc && typeof doc._type === 'string' ? doc._type : '');
@@ -92,6 +93,29 @@ function snapshotLater(doc: SanityDocBase, actor: DocActor): void {
     after(() => recordSnapshot(doc, actor));
   } catch {
     void recordSnapshot(doc, actor);
+  }
+}
+
+/**
+ * Drops a pending review request (`admin.review.<pid>`, lib/admin/review.ts)
+ * after publish/discard. Runs after the response; never throws.
+ */
+async function clearPendingReview(pid: string): Promise<void> {
+  try {
+    const client = adminClient();
+    const id = reviewDocId(pid);
+    if (!(await client.fetch<number>(`count(*[_id == $id])`, { id }))) return;
+    await client.transaction().delete(id).commit({ visibility: 'async' });
+  } catch (err) {
+    console.error('[admin/docs] review clear failed', err instanceof Error ? err.message : 'unknown');
+  }
+}
+
+function clearReviewLater(pid: string): void {
+  try {
+    after(() => clearPendingReview(pid));
+  } catch {
+    void clearPendingReview(pid);
   }
 }
 
@@ -206,6 +230,7 @@ export async function publishDocument(id: string, type: string, actor?: DocActor
   const who = actor ?? SYSTEM_ACTOR;
   snapshotLater(doc, who);
   logActivity(who, { action: 'publish', targetId: pid, targetType: type, label: docLabel(doc, type) });
+  clearReviewLater(pid);
 }
 
 /* ── Field-level publish (shared singletons) ─────────────────────────────── */
@@ -436,6 +461,7 @@ export async function discardDraft(
   if (draft._type !== type) throw new Error('Belge türü uyuşmuyor');
   if (!published && !opts.allowUnpublished) throw new Error(DRAFT_ONLY_DISCARD_MESSAGE);
   await client.delete(toDraftId(pid));
+  clearReviewLater(pid);
   return { deleted: true };
 }
 

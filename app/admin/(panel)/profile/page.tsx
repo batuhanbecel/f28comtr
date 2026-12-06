@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireAdmin, type AdminUser } from '@/lib/admin/auth';
+import { getTwoFactorStatus, type TwoFactorStatus } from '@/lib/admin/twoFactor';
 import { getUser } from '@/lib/admin/users';
 import type { UserRow } from '@/lib/admin/users.shared';
 
@@ -9,9 +10,28 @@ import { PageHeader } from '../../_ui/PageHeader';
 import { RoleBadge } from '../../_ui/RoleBadge';
 import { LoadError } from '../users/LoadError';
 import { ProfileForms } from './ProfileForms';
+import { TwoFactorPanel } from './TwoFactorPanel';
 import '../users/users.css';
+import './profile.css';
 
 export const metadata: Metadata = { title: 'Profil' };
+
+/** Own 2FA status, or null when it cannot be read (the section then shows a load error). */
+async function loadTwoFactor(user: AdminUser): Promise<TwoFactorStatus | null> {
+  try {
+    return await getTwoFactorStatus(user);
+  } catch (err) {
+    console.error('[admin/profile] 2fa status failed', err instanceof Error ? err.message : 'unknown');
+    return null;
+  }
+}
+
+function TwoFactorSection({ status, user }: { status: TwoFactorStatus | null; user: AdminUser }) {
+  if (!status) {
+    return <LoadError title="İki adımlı doğrulama durumu yüklenemedi." detail="Bağlantıyı kontrol edip tekrar deneyin." />;
+  }
+  return <TwoFactorPanel status={status} isOwner={user.isOwner} email={user.email ?? undefined} />;
+}
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await requireAdmin();
@@ -31,6 +51,7 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             Görünen ad ADMIN_OWNER_NAME ortam değişkeninden gelir.
           </p>
         </EditorSection>
+        <TwoFactorSection status={await loadTwoFactor(user)} user={user} />
       </div>
     );
   }
@@ -57,6 +78,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       ) : (
         <ProfileForms name={row.name} email={row.email} lastLoginAt={row.lastLoginAt} forced={forced} />
       )}
+      {/* A temporary password must be changed first (the 2FA actions refuse until then). */}
+      {!forced && row ? <TwoFactorSection status={await loadTwoFactor(user)} user={user} /> : null}
     </div>
   );
 }

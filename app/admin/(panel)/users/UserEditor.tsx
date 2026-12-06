@@ -15,6 +15,7 @@ import { useToast } from '../../_ui/Toast';
 import {
   deleteUserAction,
   resetUserPasswordAction,
+  resetUserTwoFactorAction,
   revokeUserSessionsAction,
   setUserDisabledAction,
   unlockUserAction,
@@ -31,9 +32,11 @@ export interface UserPermissions {
   remove: boolean;
   password: boolean;
   sessions: boolean;
+  /** May remove this user's two-factor authentication (canManageUser '2fa', never self). */
+  twoFactor: boolean;
 }
 
-type Confirm = 'reset' | 'sessions' | 'disable' | 'delete' | null;
+type Confirm = 'reset' | 'sessions' | 'twoFactor' | 'disable' | 'delete' | null;
 
 const CONFIRM_COPY: Record<Exclude<Confirm, null>, { title: string; body: string; label: string }> = {
   reset: {
@@ -45,6 +48,11 @@ const CONFIRM_COPY: Record<Exclude<Confirm, null>, { title: string; body: string
     title: 'Oturumlar kapatılsın mı?',
     body: 'Kullanıcı tüm cihazlarda çıkış yapar ve yeniden giriş yapması gerekir.',
     label: 'Oturumları kapat',
+  },
+  twoFactor: {
+    title: 'İki adımlı doğrulama sıfırlansın mı?',
+    body: 'Kullanıcının doğrulama uygulaması ve kurtarma kodları silinir, tüm oturumları kapanır. Bir sonraki girişte yalnızca şifre istenir; kullanıcı Profil sayfasından yeniden açabilir.',
+    label: 'Sıfırla',
   },
   disable: {
     title: 'Kullanıcı devre dışı bırakılsın mı?',
@@ -134,19 +142,23 @@ export function UserEditor({
       const res =
         kind === 'sessions'
           ? await revokeUserSessionsAction(user.id)
-          : kind === 'unlock'
+          : kind === 'twoFactor'
+            ? await resetUserTwoFactorAction(user.id)
+            : kind === 'unlock'
             ? await unlockUserAction(user.id)
-            : await setUserDisabledAction(user.id, kind === 'disable');
+              : await setUserDisabledAction(user.id, kind === 'disable');
       setConfirm(null);
       if (!res.ok) return toast.error(res.error);
       toast.success(
         kind === 'sessions'
           ? 'Tüm oturumlar kapatıldı.'
-          : kind === 'unlock'
-            ? 'Kilit açıldı.'
-            : kind === 'disable'
-              ? 'Kullanıcı devre dışı bırakıldı.'
-              : 'Kullanıcı etkinleştirildi.',
+          : kind === 'twoFactor'
+            ? 'İki adımlı doğrulama sıfırlandı.'
+            : kind === 'unlock'
+              ? 'Kilit açıldı.'
+              : kind === 'disable'
+                ? 'Kullanıcı devre dışı bırakıldı.'
+                : 'Kullanıcı etkinleştirildi.',
       );
       router.refresh();
     });
@@ -234,6 +246,18 @@ export function UserEditor({
               <Button variant="secondary" onClick={() => setConfirm('sessions')} disabled={!permissions.sessions || busy}>
                 Oturumları kapat
               </Button>
+            </div>
+            <div className="a-users-action">
+              <p className="a-muted">
+                {user.twoFactor
+                  ? 'İki adımlı doğrulama açık. Telefonunu kaybeden kullanıcı için sıfırlayın.'
+                  : 'İki adımlı doğrulama kapalı. Kullanıcı Profil sayfasından açabilir.'}
+              </p>
+              {user.twoFactor ? (
+                <Button variant="secondary" onClick={() => setConfirm('twoFactor')} disabled={!permissions.twoFactor || busy}>
+                  İki adımlı doğrulamayı sıfırla
+                </Button>
+              ) : null}
             </div>
             {user.locked ? (
               <div className="a-users-action">

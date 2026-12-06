@@ -65,3 +65,26 @@ export async function getProductionProjectsFromSanity(): Promise<ProductionProje
       retouchers: people(p.retouchers),
     }));
 }
+
+// Optional per-project SEO (productionProject.seo, localized title/description).
+// Read separately so the list query stays lean.
+const PROJECT_SEO_QUERY = `*[_type == "productionProject" && _id == $id][0].seo{
+  title, description, "ogImage": ogImage.asset->url
+}`;
+
+export interface ProductionProjectSeoRaw {
+  title?: Partial<Record<Lang, string>> | null;
+  description?: Partial<Record<Lang, string>> | null;
+  ogImage?: string | null;
+}
+
+/** Never throws: null keeps the page's default metadata. */
+export async function getProductionProjectSeoFromSanity(id: string): Promise<ProductionProjectSeoRaw | null> {
+  if (typeof id !== 'string' || !/^[A-Za-z0-9._-]{1,128}$/.test(id)) return null;
+  try {
+    return (await sanityFetch<ProductionProjectSeoRaw | null>(PROJECT_SEO_QUERY, { id })) ?? null;
+  } catch (error) {
+    console.error(`[CMS] productionProject SEO failed for ${id}:`, error);
+    return null;
+  }
+}

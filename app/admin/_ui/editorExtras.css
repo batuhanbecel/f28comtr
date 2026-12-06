@@ -1,0 +1,44 @@
+/* Editor frame extras (edit lock, review request) — prefix a-edx-. Tokens come from admin.css. */
+
+.admin .a-edx-banner {
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+.admin .a-edx-banner > svg {
+  flex: none;
+  margin-top: 0.15rem;
+}
+.admin .a-edx-banner--lock > svg {
+  color: var(--a-warn);
+}
+.admin .a-edx-banner--review > svg {
+  color: var(--a-faint);
+}
+.admin .a-edx-banner__text {
+  flex: 1 1 18rem;
+  min-width: 0;
+  margin: 0;
+}
+.admin .a-edx-banner__note,
+.admin .a-edx-banner__hint {
+  display: block;
+  margin-top: 0.2rem;
+}
+.admin .a-edx-banner__note {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.admin .a-edx-banner__hint {
+  color: var(--a-faint);
+  font-size: var(--text-caption-sm, 0.75rem);
+}
+.admin .a-edx-banner .a-btn {
+  flex: none;
+  align-self: center;
+}
+
+/* Hairline between the module's own actions and the extra-action slot. */
+.admin .a-edx-extra {
+  display: contents;
+}

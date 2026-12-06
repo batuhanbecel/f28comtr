@@ -52,6 +52,7 @@ export default async function UserPage({ params }: { params: Promise<{ id: strin
     remove: canManageUser(actor, target, 'delete'),
     password: canManageUser(actor, target, 'password') && !self,
     sessions: canManageUser(actor, target, 'sessions') && !self,
+    twoFactor: canManageUser(actor, target, '2fa') && !self,
   };
 
   return (

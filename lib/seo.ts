@@ -2,9 +2,11 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { LANG_COOKIE, langFromAcceptLanguage, parseLang } from '@/lib/prefs';
 import { getPageSeo, type Photographer, type SeoCopy } from '@/lib/cms';
-import { absoluteUrl } from '@/lib/siteUrl';
+import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
 import { translations, type Lang } from '@/lib/translations';
 import { rolesPhrase } from '@/lib/artistRoles';
+import { sanityFetch } from '@/lib/sanity.fetch';
+import { normalizeCanonical, ogImageUrl, resolveCanonical } from '@/lib/seoFields.shared';
 
 const SITE_NAME = 'f/2.8 Production Agency';
 
@@ -132,16 +134,107 @@ export function buildPageMetadataFromSeoKey(
   return base;
 }
 
+/* ── seoOverride extras: share image, noindex, canonical ───────────────── */
+
+/** Optional, language-independent fields of a seoOverride document (Studio / admin "SEO"). */
+export interface SeoOverrideExtras {
+  /** Sanity CDN URL of the share image (original size). */
+  ogImage: string | null;
+  noindex: boolean;
+  /** Path ("/production") or absolute URL, already validated. */
+  canonical: string | null;
+}
+
+export const EMPTY_SEO_EXTRAS: SeoOverrideExtras = { ogImage: null, noindex: false, canonical: null };
+
+const SEO_EXTRAS_QUERY = `*[_type == "seoOverride" && pageKey == $pageKey][0]{
+  "ogImage": ogImage.asset->url, noindex, canonical
+}`;
+
+export function parseSeoExtras(raw: unknown): SeoOverrideExtras {
+  if (!raw || typeof raw !== 'object') return EMPTY_SEO_EXTRAS;
+  const r = raw as { ogImage?: unknown; noindex?: unknown; canonical?: unknown };
+  return {
+    ogImage: typeof r.ogImage === 'string' && r.ogImage.startsWith('https://') ? r.ogImage : null,
+    noindex: r.noindex === true,
+    canonical: normalizeCanonical(r.canonical),
+  };
+}
+
+/** Never throws: a failed read keeps today's metadata. */
+export async function getSeoOverrideExtras(page: SeoPageKey): Promise<SeoOverrideExtras> {
+  try {
+    return parseSeoExtras(await sanityFetch<unknown>(SEO_EXTRAS_QUERY, { pageKey: page }));
+  } catch (error) {
+    console.error(`[SEO] seoOverride extras failed for ${page}:`, error);
+    return EMPTY_SEO_EXTRAS;
+  }
+}
+
+type PageMetadataOverrides = Partial<Pick<BuildPageMetadataInput, 'title' | 'description' | 'image' | 'noIndex'>> & {
+  absoluteTitle?: boolean;
+};
+
+/**
+ * Page metadata from the SEO copy plus the seoOverride extras. Code overrides
+ * win (e.g. /home-v1 is always noindex); every extra that is empty leaves the
+ * output exactly as before. Note: routes with an opengraph-image file serve
+ * that file as og:image — lib/routeOgImage.ts swaps in the share image via
+ * `seoOgImageResponse`.
+ */
+export function buildPageMetadataWithExtras(
+  lang: Lang,
+  page: SeoPageKey,
+  path: string,
+  overrides: PageMetadataOverrides | undefined,
+  seo: SeoCopy | undefined,
+  extras: SeoOverrideExtras,
+): Metadata {
+  const image = overrides?.image ?? ogImageUrl(extras.ogImage) ?? undefined;
+  const noIndex = overrides?.noIndex ?? (extras.noindex ? true : undefined);
+  const meta = buildPageMetadataFromSeoKey(
+    lang,
+    page,
+    path,
+    { ...overrides, ...(image ? { image } : {}), ...(noIndex ? { noIndex } : {}) },
+    seo,
+  );
+  const canonical = noIndex ? null : resolveCanonical(extras.canonical, getSiteUrl());
+  if (canonical && meta.alternates) {
+    meta.alternates = { ...meta.alternates, canonical };
+  }
+  return meta;
+}
+
 export async function generatePageMetadata(
   page: SeoPageKey,
   path: string,
-  overrides?: Partial<Pick<BuildPageMetadataInput, 'title' | 'description' | 'image' | 'noIndex'>> & {
-    absoluteTitle?: boolean;
-  },
+  overrides?: PageMetadataOverrides,
 ): Promise<Metadata> {
   const lang = await getMetadataLang();
-  const seo = await getPageSeo(page, lang);
-  return buildPageMetadataFromSeoKey(lang, page, path, overrides, seo);
+  const [seo, extras] = await Promise.all([getPageSeo(page, lang), getSeoOverrideExtras(page)]);
+  return buildPageMetadataWithExtras(lang, page, path, overrides, seo, extras);
+}
+
+/**
+ * For opengraph-image routes: the seoOverride share image as a 1200×630 PNG
+ * response, or null (no image set / fetch failed) so the route renders its
+ * generated card as today.
+ */
+export async function seoOgImageResponse(page: SeoPageKey): Promise<Response | null> {
+  const { ogImage } = await getSeoOverrideExtras(page);
+  const url = ogImageUrl(ogImage);
+  // Only ever proxy Sanity's own CDN (asset->url always is); anything else keeps the generated card.
+  if (!url || !url.startsWith('https://cdn.sanity.io/images/')) return null;
+  try {
+    const res = await fetch(url.replace('auto=format', 'fm=png'), { next: { revalidate: 3600 } });
+    if (!res.ok || !res.body) return null;
+    return new Response(res.body, {
+      headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=3600' },
+    });
+  } catch {
+    return null;
+  }
 }
 
 export async function generatePhotographerMetadata(

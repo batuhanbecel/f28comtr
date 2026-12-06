@@ -3,9 +3,10 @@ import 'server-only';
 import { adminClient } from '@/lib/admin/client';
 import { getDocWithDraft, toPublishedId } from '@/lib/admin/docs';
 import { cleanPageValue } from '@/lib/admin/pageFields';
+import { sanitizeImage, toSingleImage } from '@/lib/admin/sanitize';
 import { docStatus, type DocStatus } from '@/lib/admin/types';
 
-import { isSeoPageKey, SEO_TEXT_FIELDS, type SeoForm, type SeoListItem } from './shared';
+import { canonicalError, isSeoPageKey, SEO_TEXT_FIELDS, type SeoForm, type SeoListItem } from './shared';
 
 export const SEO_TYPE = 'seoOverride';
 
@@ -13,6 +14,9 @@ interface Raw {
   pageKey?: string;
   en?: { title?: string; description?: string };
   tr?: { title?: string; description?: string };
+  ogImage?: unknown;
+  noindex?: boolean;
+  canonical?: string;
 }
 
 interface ListRow {
@@ -50,13 +54,27 @@ export async function listSeo(): Promise<SeoListItem[]> {
   return items.sort((a, b) => a.pageKey.localeCompare(b.pageKey));
 }
 
-export const emptySeoForm = (pageKey = ''): SeoForm => ({ pageKey, en: null, tr: null });
+export const emptySeoForm = (pageKey = ''): SeoForm => ({
+  pageKey,
+  en: null,
+  tr: null,
+  ogImage: null,
+  noindex: false,
+  canonical: '',
+});
 
 export async function getSeo(id: string): Promise<{ form: SeoForm; status: DocStatus } | null> {
   const { doc, hasDraft, isPublished } = await getDocWithDraft<Raw>(id);
   if (!doc || doc._type !== SEO_TYPE) return null;
   return {
-    form: { pageKey: doc.pageKey ?? '', en: doc.en ?? null, tr: doc.tr ?? null },
+    form: {
+      pageKey: doc.pageKey ?? '',
+      en: doc.en ?? null,
+      tr: doc.tr ?? null,
+      ogImage: sanitizeImage(doc.ogImage),
+      noindex: doc.noindex === true,
+      canonical: typeof doc.canonical === 'string' ? doc.canonical.slice(0, 500) : '',
+    },
     status: docStatus(hasDraft, isPublished),
   };
 }
@@ -79,6 +97,12 @@ export function sanitizeSeoFields(input: unknown): Record<string, unknown> {
   for (const f of SEO_TEXT_FIELDS) {
     if (f.name in src) out[f.name] = cleanPageValue(f, src[f.name]) ?? null;
   }
+  // Extras: unset when empty/false so a document without them behaves exactly as before.
+  if ('ogImage' in src) out.ogImage = toSingleImage(sanitizeImage(src.ogImage));
+  if ('noindex' in src) out.noindex = src.noindex === true ? true : null;
+  // Stored as typed (autosave runs mid-typing); publishing refuses an invalid value
+  // and the public metadata ignores one (normalizeCanonical).
+  if ('canonical' in src) out.canonical = typeof src.canonical === 'string' ? src.canonical.trim().slice(0, 500) || null : null;
   return out;
 }
 
@@ -88,5 +112,7 @@ export async function seoPublishProblems(id: string): Promise<string[]> {
   const problems: string[] = [];
   if (!isSeoPageKey(doc.pageKey)) problems.push('Sayfa seçin.');
   else if ((await takenPageKeys(id)).includes(doc.pageKey)) problems.push('Bu sayfa için zaten bir SEO düzenlemesi var.');
+  const canonicalProblem = canonicalError(doc.canonical);
+  if (canonicalProblem) problems.push(canonicalProblem);
   return problems;
 }

@@ -1,0 +1,89 @@
+/* Share preview links (ShareLinkButton). Scoped under .admin like admin.css; tokens only, hairlines, no cards. */
+
+.admin .sl-dialog {
+  width: min(38rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+.admin .sl-intro {
+  margin: 0.75rem 0 0;
+}
+
+.admin .sl-created {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--a-line);
+  border-bottom: 1px solid var(--a-line);
+}
+.admin .sl-url {
+  display: flex;
+  gap: 0.5rem;
+}
+.admin .sl-url .a-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.admin .sl-create {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-top: 1.25rem;
+}
+.admin .sl-create .a-fieldset {
+  margin: 0;
+}
+
+.admin .sl-links {
+  margin-top: 1.5rem;
+}
+.admin .sl-list {
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--a-line);
+}
+.admin .sl-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--a-line);
+}
+.admin .sl-item__main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  min-width: 0;
+  font-size: var(--text-ui, 0.8125rem);
+}
+.admin .sl-item--expired .sl-item__main,
+.admin .sl-item--revoked .sl-item__main {
+  opacity: 0.72;
+}
+
+.admin .sl-status {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: var(--text-caption, 0.6875rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+.admin .sl-status--active {
+  color: var(--a-ok);
+}
+.admin .sl-status--revoked {
+  color: var(--a-danger);
+}
+
+.admin .sl-revoke {
+  flex: none;
+}

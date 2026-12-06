@@ -62,6 +62,15 @@ const nextConfig: NextConfig = {
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
         ],
       },
+      {
+        // Client preview links (/preview/<token>): the token is a bearer secret.
+        // Cache-Control comes from force-dynamic (no-store) and cannot be set here for pages.
+        source: '/preview/:path*',
+        headers: [
+          { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
+          { key: 'Referrer-Policy', value: 'no-referrer' },
+        ],
+      },
     ];
   },
   outputFileTracingExcludes: {

@@ -60,6 +60,10 @@ export function isCapExempt(action: ActivityAction): boolean {
   return (
     action === 'login' ||
     action === 'sessions_revoke' ||
+    action === 'backup_export' ||
+    action === 'message_export' ||
+    action.startsWith('two_factor_') ||
+    action.startsWith('share_') ||
     action.startsWith('user_') ||
     action.startsWith('password_') ||
     action.startsWith('bulk_') ||

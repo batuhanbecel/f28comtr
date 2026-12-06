@@ -13,6 +13,7 @@ import {
   updateUser,
 } from '@/lib/admin/users';
 import type { UserRow } from '@/lib/admin/users.shared';
+import { resetUserTwoFactor } from '@/lib/admin/twoFactor';
 
 export type UserActionResult = { ok: true } | { ok: false; error: string };
 
@@ -108,6 +109,19 @@ export async function deleteUserAction(id: string): Promise<UserActionResult> {
     assertCan(user, 'users.manage');
     await deleteUser(id, user);
     refresh();
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: message(e) };
+  }
+}
+
+/** Removes another user's two-factor authentication (lost phone) and ends their sessions. */
+export async function resetUserTwoFactorAction(id: string): Promise<UserActionResult> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'users.manage');
+    await resetUserTwoFactor(id, user);
+    refresh(id);
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };

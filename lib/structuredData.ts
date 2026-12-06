@@ -73,3 +73,51 @@ export function getWebsiteStructuredData(siteUrl: string, photographerIds: strin
     hasPart: [...staticParts, ...photographerParts],
   };
 }
+
+export interface CreativeWorkInput {
+  /** Absolute page URL. */
+  url: string;
+  name: string;
+  description?: string;
+  /** Absolute image URLs, cover first. */
+  images?: string[];
+  brand?: string;
+  year?: number;
+  keywords?: string[];
+  /** Credited people (photographers, retouchers, AI artists). */
+  creators?: string[];
+  inLanguage?: Lang;
+}
+
+/**
+ * schema.org CreativeWork for a work detail page (AI works and production
+ * projects). The studio is the producer/publisher; the client brand is the
+ * "about" subject. Empty fields are left out.
+ */
+export function getCreativeWorkStructuredData(siteUrl: string, work: CreativeWorkInput) {
+  const images = (work.images ?? []).filter((src) => typeof src === 'string' && src.startsWith('http')).slice(0, 6);
+  const creators = (work.creators ?? []).filter(Boolean);
+  const keywords = (work.keywords ?? []).filter(Boolean);
+  const org = { '@type': 'Organization' as const, name: SITE_NAME, url: siteUrl };
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    name: work.name,
+    url: work.url,
+    ...(work.description ? { description: work.description } : {}),
+    ...(images.length ? { image: images.length === 1 ? images[0] : images, thumbnailUrl: images[0] } : {}),
+    ...(work.brand ? { about: { '@type': 'Brand', name: work.brand } } : {}),
+    ...(work.year ? { dateCreated: String(work.year) } : {}),
+    ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
+    ...(creators.length ? { creator: creators.map((name) => ({ '@type': 'Person', name })) } : {}),
+    ...(work.inLanguage ? { inLanguage: work.inLanguage } : {}),
+    producer: org,
+    publisher: org,
+    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: siteUrl },
+  };
+}
+
+/** JSON for a <script type="application/ld+json"> — escapes "<" so CMS text cannot close the tag. */
+export function jsonLdString(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, '\\u003c');
+}

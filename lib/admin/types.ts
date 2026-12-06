@@ -90,7 +90,18 @@ export type ActivityAction =
   | 'media_delete'
   | 'message_delete'
   | 'bulk_publish'
-  | 'bulk_trash';
+  | 'bulk_trash'
+  | 'duplicate'
+  | 'review_request'
+  | 'share_create'
+  | 'share_revoke'
+  | 'backup_export'
+  | 'cache_purge'
+  | 'message_export'
+  | 'media_replace'
+  | 'two_factor_enable'
+  | 'two_factor_disable'
+  | 'two_factor_reset';
 
 export interface ActivityEntry {
   _key: string;
@@ -132,6 +143,17 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   message_delete: 'Mesajı sildi',
   bulk_publish: 'Toplu yayınladı',
   bulk_trash: 'Toplu çöpe taşıdı',
+  duplicate: 'Çoğalttı',
+  review_request: 'İncelemeye gönderdi',
+  share_create: 'Önizleme bağlantısı oluşturdu',
+  share_revoke: 'Önizleme bağlantısını iptal etti',
+  backup_export: 'Yedek indirdi',
+  cache_purge: 'Siteyi yeniledi',
+  message_export: 'Mesajları dışa aktardı',
+  media_replace: 'Görseli değiştirdi',
+  two_factor_enable: 'İki adımlı doğrulamayı açtı',
+  two_factor_disable: 'İki adımlı doğrulamayı kapattı',
+  two_factor_reset: 'İki adımlı doğrulamayı sıfırladı',
 };
 
 export type ListStatus = 'all' | 'published' | 'draft' | 'scheduled' | 'trash';

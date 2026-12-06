@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
+import { paletteGroupOf } from '@/lib/admin/paletteSearch.shared';
 import type { Capability } from '@/lib/admin/permissions';
 import type { SearchHit } from '@/lib/admin/types';
 
@@ -53,12 +54,48 @@ const ACTIONS: (Entry & { cap?: Capability })[] = [
     href: '/admin/media',
     cap: 'media.upload',
   },
+  {
+    key: 'redirect-add',
+    label: 'Yönlendirme ekle',
+    sub: 'Eski adresi yeni sayfaya yönlendir',
+    group: 'Eylemler',
+    href: '/admin/redirects/new',
+    cap: 'redirects.manage',
+  },
+  {
+    key: 'health',
+    label: 'Site sağlığını kontrol et',
+    sub: 'Ayarlar, eksik alt metin ve çeviriler',
+    group: 'Eylemler',
+    href: '/admin/health',
+    cap: 'health.view',
+  },
+  {
+    key: 'schedule-calendar',
+    label: 'Yayın takvimi',
+    sub: 'Planlı yayınlar — ay görünümü',
+    group: 'Eylemler',
+    href: '/admin/schedule?view=calendar',
+    cap: 'schedule.view',
+  },
+  {
+    key: 'kvkk',
+    label: 'KVKK aracı',
+    sub: 'Bir adresin mesajlarını bul, dışa aktar, sil',
+    group: 'Eylemler',
+    href: '/admin/messages/kvkk',
+    cap: 'messages.export',
+  },
   { key: 'profile', label: 'Profil', sub: 'Hesap ve şifre', group: 'Eylemler', href: '/admin/profile' },
 ];
 
 const fold = (s: string) => s.toLocaleLowerCase('tr');
 
-/** Ctrl/Cmd+K palette: sections, actions and a server search over works, artists and projects. */
+/**
+ * Ctrl/Cmd+K palette: sections, actions and a server search over works,
+ * artists and projects plus — per capability, checked on the server — messages,
+ * media, SEO overrides, users and redirects.
+ */
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const router = useRouter();
   const id = useId();
@@ -124,15 +161,21 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const entries = useMemo<Entry[]>(() => {
     const q = fold(query.trim());
     const shown = q ? statics.filter((e) => fold(`${e.label} ${e.sub ?? ''}`).includes(q)) : statics;
+    // The server returns hits already grouped (content first, then one block per source).
     const found =
       query.trim().length >= 2
-        ? hits.map((h) => ({
-            key: `${h.type}:${h.id}`,
-            label: h.label,
-            sub: h.sub ? `${h.type} · ${h.sub}` : h.type,
-            group: 'İçerik',
-            href: h.href,
-          }))
+        ? hits
+            .map((h) => {
+              const group = paletteGroupOf(h.type);
+              const tag = group === 'İçerik' ? h.type : '';
+              return {
+                key: `${h.type}:${h.id}`,
+                label: h.label,
+                sub: [tag, h.sub].filter(Boolean).join(' · ') || undefined,
+                group,
+                href: h.href,
+              };
+            })
         : [];
     return [...shown, ...found];
   }, [query, hits, statics]);
@@ -173,7 +216,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           aria-controls={`${id}-list`}
           aria-activedescendant={entries[active] ? `${id}-${active}` : undefined}
           aria-label="Bölüm, eylem veya içerik ara"
-          placeholder="Ara: bölüm, AI iş, sanatçı, proje…"
+          placeholder="Ara: bölüm, içerik, mesaj, görsel, kullanıcı…"
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -220,7 +263,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
           );
         })}
         {entries.length === 0 ? (
-          <li className="a-palette__empty">{searching ? 'Aranıyor…' : 'Sonuç yok. Marka, sanatçı ya da proje adını deneyin.'}</li>
+          <li className="a-palette__empty">{searching ? 'Aranıyor…' : 'Sonuç yok. Marka, sanatçı, proje, dosya adı ya da e-posta deneyin.'}</li>
         ) : null}
       </ul>
     </dialog>

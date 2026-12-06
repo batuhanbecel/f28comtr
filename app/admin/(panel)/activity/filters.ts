@@ -25,6 +25,8 @@ const LINKABLE_TYPES = new Set([
   'productionPageCopy',
   'aiPoweredPageCopy',
   'contactPageCopy',
+  'aboutPageCopy',
+  'redirect',
   'adminUser',
   'adminMessage',
   'sanity.imageAsset',

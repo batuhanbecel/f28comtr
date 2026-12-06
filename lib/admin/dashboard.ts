@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { adminClient } from './client';
+import { listPendingReviews, type PendingReview } from './review';
 import { adminHrefFor, publishedId, TYPE_LABELS } from './routes';
 
 const CONTENT_TYPES = [
@@ -14,6 +15,7 @@ const CONTENT_TYPES = [
   'productionPageCopy',
   'aiPoweredPageCopy',
   'contactPageCopy',
+  'aboutPageCopy',
 ];
 const SLUG_TYPES = ['aiWork', 'productionProject', 'photographer'];
 const IMAGE_TYPES = ['aiWork', 'productionProject'];
@@ -184,4 +186,12 @@ export async function getUnreadMessagesSummary(): Promise<{ count: number; lates
       href: adminHrefFor('adminMessage', m._id),
     })),
   };
+}
+
+export type DashboardReview = PendingReview;
+
+/** "İnceleme bekleyenler": open review requests (newest first, max 8) + the total. */
+export async function getPendingReviewsSummary(): Promise<{ count: number; items: DashboardReview[] }> {
+  const all = await listPendingReviews(200);
+  return { count: all.length, items: all.slice(0, 8) };
 }

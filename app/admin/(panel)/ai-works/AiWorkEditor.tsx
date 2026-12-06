@@ -4,9 +4,11 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef } from 'react';
 
 import Image from '@/components/Image';
-import { AI_WORK_CATEGORIES, type AiWorkCategory, type AiWorkCreditsForm, type AiWorkForm } from '@/lib/admin/aiWork.shared';
+import { AI_WORK_CATEGORIES, type AiWorkCategory, type AiWorkCreditsForm } from '@/lib/admin/aiWork.shared';
 import { assetUrl, randomKey } from '@/lib/admin/image';
 import type { ArtistOption, DocStatus } from '@/lib/admin/types';
+import type { AiWorkEditorForm, AiWorkSeoForm } from '@/lib/admin/workSeo.shared';
+import { SEO_DESCRIPTION_MAX, SEO_TITLE_MAX, SITE_TITLE_SUFFIX } from '@/lib/seoFields.shared';
 import { coverSizes } from '@/lib/imageSizes';
 
 import { checkSlugAvailable } from '../../_lib/actions';
@@ -16,6 +18,7 @@ import { NumberField, SelectField, TextArea, TextField, UrlField } from '../../_
 import { Icon } from '../../_ui/Icon';
 import { ImageGrid } from '../../_ui/ImageGrid';
 import { ReferencePicker } from '../../_ui/ReferencePicker';
+import { SerpPreview } from '../../_ui/SerpPreview';
 import { SlugField } from '../../_ui/SlugField';
 import { TagInput } from '../../_ui/TagInput';
 import { useToast } from '../../_ui/Toast';
@@ -38,7 +41,7 @@ export function AiWorkEditor({
   artists,
 }: {
   id: string;
-  initial: AiWorkForm;
+  initial: AiWorkEditorForm;
   status: DocStatus;
   exists: boolean;
   brandKey: string | null;
@@ -47,7 +50,7 @@ export function AiWorkEditor({
   const router = useRouter();
   const toast = useToast();
 
-  const editor = useDocumentEditor<AiWorkForm>({
+  const editor = useDocumentEditor<AiWorkEditorForm>({
     initial,
     initialStatus: status,
     exists,
@@ -69,6 +72,7 @@ export function AiWorkEditor({
 
   const checkSlug = useCallback((slug: string) => checkSlugAvailable('aiWork', slug, id), [id]);
   const setCredits = (patch: Partial<AiWorkCreditsForm>) => set('credits', { ...v.credits, ...patch });
+  const setSeo = (patch: Partial<AiWorkSeoForm>) => set('seo', { ...v.seo, ...patch });
 
   const problems: string[] = [];
   if (!v.brand.trim()) problems.push('Marka zorunlu.');
@@ -251,6 +255,42 @@ export function AiWorkEditor({
             Eski marka anahtarı: <span className="a-mono">{brandKey}</span> — site filtreyi artık marka adından üretir.
           </p>
         ) : null}
+      </EditorSection>
+
+      <EditorSection index="06" title="SEO">
+        <p className="a-hint">
+          İsteğe bağlı. Boş alanlarda detay sayfası “Marka — Başlık”, açıklama ve kapak görselini kullanır.
+        </p>
+        <TextField
+          label="Arama başlığı"
+          value={v.seo.title}
+          onChange={(x) => setSeo({ title: x })}
+          maxLength={SEO_TITLE_MAX}
+          hint={`Site adı eki (“${SITE_TITLE_SUFFIX.trim()}”) otomatik eklenir.`}
+        />
+        <TextArea
+          label="Arama açıklaması"
+          rows={3}
+          value={v.seo.description}
+          onChange={(x) => setSeo({ description: x })}
+          maxLength={SEO_DESCRIPTION_MAX}
+          hint="Meta açıklama. 150–160 karakter idealdir."
+        />
+        <ImageGrid
+          label="Paylaşım görseli (OG)"
+          hint="Sosyal medyada paylaşılınca görünür. 1200×630 önerilir; boşsa kapak görseli kullanılır."
+          max={1}
+          value={v.seo.ogImage ? [v.seo.ogImage] : []}
+          onChange={(next) => setSeo({ ogImage: next[0] ?? null })}
+        />
+        <SerpPreview
+          path={`/ai-powered/works/${v.slug || 'slug'}`}
+          title={v.seo.title}
+          description={v.seo.description}
+          fallbackTitle={title}
+          fallbackDescription={v.description || (v.brand ? `${v.brand} · AI-powered work by f/2.8 Production` : '')}
+          titleSuffix={SITE_TITLE_SUFFIX}
+        />
       </EditorSection>
     </EditorLayout>
   );

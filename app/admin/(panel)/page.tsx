@@ -6,11 +6,13 @@ import { requireAdmin } from '@/lib/admin/auth';
 import { hasWriteToken } from '@/lib/admin/client';
 import {
   getDashboardData,
+  getPendingReviewsSummary,
   getUnreadMessagesSummary,
   getUpcomingSchedules,
   type DashboardData,
   type DashboardItem,
   type DashboardMessage,
+  type DashboardReview,
   type DashboardSchedule,
 } from '@/lib/admin/dashboard';
 import { can, type Capability } from '@/lib/admin/permissions';
@@ -145,6 +147,38 @@ function ScheduleList({ items }: { items: DashboardSchedule[] }) {
   );
 }
 
+function ReviewList({ items, canOpen }: { items: DashboardReview[]; canOpen: (type: string) => boolean }) {
+  if (items.length === 0) return <p className="a-muted a-bento__empty">İnceleme bekleyen içerik yok.</p>;
+  return (
+    <ul className="a-rows">
+      {items.map((r) => {
+        const body = (
+          <>
+            <span className="a-row__label">
+              {r.label ?? 'İsimsiz'}
+              {r.note ? <span className="a-faint"> · “{r.note.length > 80 ? `${r.note.slice(0, 80)}…` : r.note}”</span> : null}
+            </span>
+            <span className="a-row__meta">
+              {r.typeLabel} · {r.name} · <RelativeTime iso={r.at} />
+            </span>
+          </>
+        );
+        return (
+          <li key={`${r.docType}:${r.docId}`}>
+            {canOpen(r.docType) ? (
+              <Link href={r.href} className="a-row">
+                {body}
+              </Link>
+            ) : (
+              <div className="a-row">{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function MessageList({ items }: { items: DashboardMessage[] }) {
   if (items.length === 0) return <p className="a-muted a-bento__empty">Henüz yok.</p>;
   return (
@@ -180,11 +214,13 @@ export default async function AdminDashboardPage() {
     );
   }
 
-  const [main, activity, schedules, messages] = await Promise.all([
+  const [main, activity, schedules, messages, reviews] = await Promise.all([
     widget<DashboardData>(true, getDashboardData, 'overview'),
     widget(allowed('activity.view'), () => listActivity({ days: 7, limit: 8 }), 'activity'),
     widget(allowed('schedule.view'), getUpcomingSchedules, 'schedules'),
     widget(allowed('messages.view'), getUnreadMessagesSummary, 'messages'),
+    // Editors+ (the roles that can publish and so resolve a request).
+    widget(allowed('content.publish'), getPendingReviewsSummary, 'reviews'),
   ]);
   const data = main && main !== 'error' ? main : null;
   const counts = data?.counts;
@@ -265,6 +301,27 @@ export default async function AdminDashboardPage() {
                 </li>
               ))}
             </ul>
+          </section>
+        ) : null}
+
+        {reviews !== null ? (
+          <section className="a-bento__cell" aria-labelledby="dash-reviews">
+            <h2 id="dash-reviews" className="a-bento__title">
+              İnceleme bekleyenler{' '}
+              {reviews !== 'error' ? (
+                <span className={`a-mono ${reviews.count ? 'a-warn' : 'a-faint'}`}>{String(reviews.count).padStart(2, '0')}</span>
+              ) : null}
+            </h2>
+            {reviews === 'error' ? (
+              <ErrorState title={LOAD_ERROR} detail={LOAD_DETAIL} />
+            ) : (
+              <ReviewList items={reviews.items} canOpen={canOpen} />
+            )}
+            {reviews !== 'error' && reviews.count > reviews.items.length ? (
+              <p className="a-hint">
+                {reviews.count - reviews.items.length} istek daha — listelerdeki “İnceleme bekleyen” sekmesinde.
+              </p>
+            ) : null}
           </section>
         ) : null}
 

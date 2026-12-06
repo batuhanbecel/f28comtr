@@ -312,3 +312,25 @@
   justify-content: center;
   margin-top: 0.75rem;
 }
+
+/* Görseli değiştir */
+.admin .a-media-replace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.admin .a-media-replace__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.admin .a-media-replace__progress {
+  flex: 1 1 10rem;
+  max-width: 16rem;
+  height: 2px;
+  accent-color: var(--a-fg);
+}

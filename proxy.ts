@@ -1,7 +1,16 @@
 import { NextResponse } from 'next/server';
-import type { NextRequest } from 'next/server';
+import type { NextFetchEvent, NextRequest } from 'next/server';
 import { LANG_COOKIE, PREFS_COOKIE_MAX_AGE, THEME_COOKIE, langFromAcceptLanguage } from '@/lib/prefs';
-import { ADMIN_COOKIE, safeAdminNext, verifySessionToken } from '@/lib/admin/session';
+import {
+  ADMIN_COOKIE,
+  DRAFT_MODE_COOKIE,
+  PANEL_PREVIEW_COOKIE,
+  safeAdminNext,
+  verifyPanelPreviewMarker,
+  verifySessionToken,
+} from '@/lib/admin/session';
+import { findRedirect } from '@/lib/redirects';
+import { isRedirectablePath } from '@/lib/redirects.shared';
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
 
@@ -37,7 +46,35 @@ async function adminGate(request: NextRequest): Promise<NextResponse> {
   return response;
 }
 
-export async function proxy(request: NextRequest) {
+/**
+ * Draft mode opened by the panel's "Önizle" carries a marker bound to the
+ * session it was opened with (lib/admin/session.ts). Once the marker no longer
+ * matches a valid session — logout, expiry, another login, a changed owner
+ * password — draft mode goes. Draft mode without a marker (Sanity
+ * Presentation via /api/draft-mode/enable) is left alone.
+ */
+async function panelPreviewEnded(request: NextRequest): Promise<boolean> {
+  const marker = request.cookies.get(PANEL_PREVIEW_COOKIE)?.value;
+  if (!marker) return false;
+  return !(await verifyPanelPreviewMarker(marker, request.cookies.get(ADMIN_COOKIE)?.value));
+}
+
+/** Same attributes Next uses in draftMode().disable(), so the browser drops the cookie. */
+function clearPanelPreview(response: NextResponse): void {
+  const dev = process.env.NODE_ENV === 'development';
+  response.cookies.set({
+    name: DRAFT_MODE_COOKIE,
+    value: '',
+    httpOnly: true,
+    sameSite: dev ? 'lax' : 'none',
+    secure: !dev,
+    path: '/',
+    expires: new Date(0),
+  });
+  response.cookies.set({ name: PANEL_PREVIEW_COOKIE, value: '', httpOnly: true, sameSite: 'lax', path: '/', expires: new Date(0) });
+}
+
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname, searchParams } = request.nextUrl;
 
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
@@ -51,6 +88,28 @@ export async function proxy(request: NextRequest) {
     clean.pathname = pathname.replace(TRAILING_BACKSLASH, '') || '/';
     return NextResponse.redirect(clean, 308);
   }
+
+  // Editor-managed redirects (/admin/redirects): GET/HEAD page requests only.
+  // Cached for 60 s and fail-open — any problem just serves the page as usual.
+  if ((request.method === 'GET' || request.method === 'HEAD') && isRedirectablePath(pathname)) {
+    const hit = await findRedirect(pathname, request.nextUrl.search, request.nextUrl.origin, {
+      waitUntil: event ? (promise) => event.waitUntil(promise) : undefined,
+    });
+    if (hit) {
+      const res = NextResponse.redirect(hit.location, hit.status);
+      // Browsers keep a 308 forever without a lifetime: bound it so a mistaken rule can be undone.
+      res.headers.set('Cache-Control', hit.status === 308 ? 'private, max-age=3600' : 'private, no-cache');
+      return res;
+    }
+  }
+
+  const endPreview = await panelPreviewEnded(request);
+  if (endPreview) {
+    // Also off for this very request: the page renders without draft mode.
+    request.cookies.delete(DRAFT_MODE_COOKIE);
+    request.cookies.delete(PANEL_PREVIEW_COOKIE);
+  }
+  const passThrough = () => (endPreview ? NextResponse.next({ request: { headers: request.headers } }) : NextResponse.next());
 
   const langParam = searchParams.get('lang');
   const langFromQuery = langParam === 'en' || langParam === 'tr' ? langParam : null;
@@ -67,7 +126,7 @@ export async function proxy(request: NextRequest) {
       sameSite: 'lax',
     });
   } else {
-    response = NextResponse.next();
+    response = passThrough();
     if (!request.cookies.get(LANG_COOKIE)) {
       const lang = langFromAcceptLanguage(request.headers.get('accept-language'));
       response.cookies.set(LANG_COOKIE, lang, {
@@ -85,6 +144,7 @@ export async function proxy(request: NextRequest) {
       sameSite: 'lax',
     });
   }
+  if (endPreview) clearPanelPreview(response);
 
   return response;
 }

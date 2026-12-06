@@ -1,0 +1,87 @@
+/* Google-style result preview (SerpPreview). Scoped under .admin like admin.css; tokens only, hairlines, no cards. */
+
+.admin .serp {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.admin .serp-card {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--a-line);
+  border-bottom: 1px solid var(--a-line);
+  min-width: 0;
+}
+
+.admin .serp-url {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--a-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin .serp-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  font-weight: 500;
+  color: var(--a-focus);
+  overflow-wrap: anywhere;
+}
+
+.admin .serp-desc {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--a-muted);
+  overflow-wrap: anywhere;
+}
+
+.admin .serp-note {
+  margin: 0;
+}
+
+.admin .serp-meter {
+  display: grid;
+  gap: 0.3rem;
+  font-size: var(--text-caption, 0.6875rem);
+  color: var(--a-faint);
+}
+
+.admin .serp-meter__bar {
+  position: relative;
+  display: block;
+  height: 2px;
+  background: var(--a-line);
+  overflow: hidden;
+}
+
+.admin .serp-meter__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--a-faint);
+}
+
+.admin .serp-meter.is-ok .serp-meter__fill {
+  background: var(--a-ok);
+}
+.admin .serp-meter.is-ok .serp-meter__text {
+  color: var(--a-ok);
+}
+.admin .serp-meter.is-long .serp-meter__fill {
+  background: var(--a-danger);
+}
+.admin .serp-meter.is-long .serp-meter__text {
+  color: var(--a-danger);
+}
+.admin .serp-meter.is-short .serp-meter__fill {
+  background: var(--a-warn);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin .serp-meter__fill {
+    transition: width var(--duration-fast, 150ms) var(--ease-out, ease-out);
+  }
+}

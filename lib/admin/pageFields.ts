@@ -169,7 +169,7 @@ const PRODUCTION: PageDocConfig = {
         { name: 'brandsValue', title: 'Marka sayısı (örn. 150+)', type: 'string' },
         { name: 'sinceYear', title: 'Kuruluş yılı (örn. 2008)', type: 'string' },
       ],
-      'Rakamlar "Hakkımızda" sayfasında gösterilir (proje, marka sayısı ve kuruluş yılı).',
+      'Rakamlar "Hakkımızda" sayfasında gösterilir (proje, marka sayısı ve kuruluş yılı) — orada ayrı bir değer girilmediyse.',
     ),
 
     ls(
@@ -348,7 +348,59 @@ const CONTACT: PageDocConfig = {
   ],
 };
 
-export const PAGE_DOCS: PageDocConfig[] = [HOME, PRODUCTION, AI_POWERED, CONTACT];
+/** Mirrors sanity/schemas/aboutPageCopy.ts. Empty fields keep today's text (lib/aboutPage.shared.ts). */
+const ABOUT: PageDocConfig = {
+  type: 'aboutPageCopy',
+  title: 'Hakkımızda sayfası',
+  intro: 'Üst bölüm, rakamlar ve logo bölümlerinin metinleri. Boş alanlar sitedeki mevcut metni korur.',
+  previewHref: '/about',
+  groups: [
+    { id: 'hero', title: 'Üst bölüm' },
+    { id: 'stats', title: 'Rakamlar' },
+    { id: 'brands', title: 'Markalar ve ajanslar' },
+  ],
+  fields: [
+    ls('sectionLabel', 'Bölüm etiketi', 'hero', `Boşsa: "İstanbul — 2008'den Beri" / "Istanbul — Since 2008".`),
+    ls('heading', 'Başlık', 'hero', 'Boşsa: "Prodüksiyon tutkumuz" / "Production is our life".'),
+    lt('description', 'Açıklama', 'hero', 'Başlığın yanındaki giriş metni. Boşsa mevcut metin kullanılır.'),
+
+    ls('statsLabel', 'Rakamlar etiketi', 'stats', `Boşsa: "2008'den beri" / "Since 2008".`),
+    ls('statsHeading', 'Rakamlar başlığı', 'stats', 'Boşsa: "Rakamlarla stüdyo" / "The studio in numbers".'),
+    obj(
+      'stats',
+      'Rakamlar',
+      'stats',
+      [
+        { name: 'projectsValue', title: 'Proje sayısı (örn. 1000+)', type: 'string' },
+        ls('projectsLabel', 'Proje etiketi'),
+        { name: 'brandsValue', title: 'Marka sayısı (örn. 150+)', type: 'string' },
+        ls('brandsLabel', 'Marka etiketi'),
+        {
+          name: 'artistsValue',
+          title: 'Sanatçı sayısı',
+          type: 'string',
+          description: 'Boşsa yayındaki sanatçı sayısı otomatik gösterilir.',
+        },
+        ls('artistsLabel', 'Sanatçı etiketi', undefined, 'Boşsa: "Sanatçı" / "Artists".'),
+        { name: 'sinceYear', title: 'Kuruluş yılı (örn. 2008)', type: 'string' },
+        ls('sinceLabel', 'Kuruluş etiketi', undefined, 'Boşsa: "Kuruluş, İstanbul" / "Founded in Istanbul".'),
+      ],
+      'Boş bırakılan rakam ve etiketler Prodüksiyon sayfası → İstatistikler alanından gelir.',
+    ),
+
+    ls(
+      'clientsLabel',
+      'Müşteriler etiketi',
+      'brands',
+      'Boşsa: "Birlikte Çalıştıklarımız" / "Who We Work With". Logolar Site Görselleri & Logolar bölümünden yönetilir.',
+    ),
+    ls('clientsHeading', 'Müşteriler başlığı', 'brands', 'Boşsa: "Müşteriler" / "Clients".'),
+    ls('partnersLabel', 'Ajanslar etiketi', 'brands', 'Boşsa: "İşbirlikleri" / "Collaborations".'),
+    ls('partnersHeading', 'Ajanslar başlığı', 'brands', 'Boşsa: "Ortak ajanslar" / "Partner agencies".'),
+  ],
+};
+
+export const PAGE_DOCS: PageDocConfig[] = [HOME, PRODUCTION, AI_POWERED, CONTACT, ABOUT];
 
 /** Singleton _ids equal the _type (sanity/structure.ts). */
 export function getPageDoc(type: string): PageDocConfig | undefined {

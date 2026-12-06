@@ -62,9 +62,9 @@ export async function getGuard(ip: string): Promise<LoginGuard | null> {
 }
 
 /** Pure: minutes until `resetAt`, at least 1. */
-function minutesUntil(resetAt: string | undefined, now: Date): number {
+function minutesUntil(resetAt: string | undefined, now: Date, windowMs: number = IP_WINDOW_MS): number {
   const reset = resetAt ? Date.parse(resetAt) : NaN;
-  if (!Number.isFinite(reset)) return Math.ceil(IP_WINDOW_MS / 60000);
+  if (!Number.isFinite(reset)) return Math.ceil(windowMs / 60000);
   return Math.max(1, Math.ceil((reset - now.getTime()) / 60000));
 }
 
@@ -83,9 +83,17 @@ export interface AttemptReservation {
  * window are refused. Fails open (never blocks) when Sanity is unreachable.
  */
 export async function reserveAttempt(ip: string, now: Date = new Date()): Promise<AttemptReservation> {
+  return reserveSlot(guardId(ip), IP_LIMIT, IP_WINDOW_MS, now);
+}
+
+/**
+ * The counter behind reserveAttempt, for any `admin.rl.<key>` guard document
+ * (same type, so the daily purge removes expired ones). Atomic `inc` before
+ * the guarded work; fails open when Sanity is unreachable.
+ */
+export async function reserveSlot(id: string, limit: number, windowMs: number, now: Date = new Date()): Promise<AttemptReservation> {
   const client = adminClient();
-  const id = guardId(ip);
-  const freshReset = new Date(now.getTime() + IP_WINDOW_MS).toISOString();
+  const freshReset = new Date(now.getTime() + windowMs).toISOString();
   try {
     await client.createIfNotExists({ _id: id, _type: 'adminLoginGuard', count: 0, resetAt: freshReset });
     const doc = await client.getDocument<{ _rev: string; count?: number; resetAt?: string }>(id);
@@ -100,11 +108,60 @@ export async function reserveAttempt(ip: string, now: Date = new Date()): Promis
     }
     const after = await client.patch(id).setIfMissing({ count: 0 }).inc({ count: 1 }).commit();
     const count = typeof after?.count === 'number' ? after.count : 0;
-    if (count > IP_LIMIT) return { blockedMinutes: minutesUntil(after?.resetAt as string | undefined, now), reserved: true };
+    if (count > limit) return { blockedMinutes: minutesUntil(after?.resetAt as string | undefined, now, windowMs), reserved: true };
     return { blockedMinutes: 0, reserved: true };
   } catch (err) {
     console.error('[admin/loginGuard] write failed', err instanceof Error ? err.message : 'unknown');
     return { blockedMinutes: 0, reserved: false };
+  }
+}
+
+/* ── Password reset requests ("Şifremi unuttum") ────────────────────────── */
+
+/** Reset e-mails per IP and per address, each per RESET_WINDOW_MS. */
+export const RESET_IP_LIMIT = 5;
+export const RESET_EMAIL_LIMIT = 3;
+export const RESET_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Guard ids for reset requests: one segment under `admin.rl.` so the login
+ * guard purge covers them. Only a hash of the IP / e-mail is stored. Pure.
+ */
+export function resetGuardId(kind: 'ip' | 'email', value: string): string {
+  const prefix = kind === 'ip' ? 'pr' : 'pe';
+  const key = createHash('sha256').update(`${kind}:${value.trim().toLowerCase()}`).digest('hex').slice(0, 24);
+  return `admin.rl.${prefix}-${key}`;
+}
+
+export function reserveResetSlot(kind: 'ip' | 'email', value: string, now: Date = new Date()): Promise<AttemptReservation> {
+  return reserveSlot(resetGuardId(kind, value), kind === 'ip' ? RESET_IP_LIMIT : RESET_EMAIL_LIMIT, RESET_WINDOW_MS, now);
+}
+
+/* ── Owner code step ────────────────────────────────────────────────────── */
+
+/**
+ * The owner has no per-account lock, so the per-IP guard alone would let a
+ * caller who already holds ADMIN_PASSWORD spread 6-digit guesses over many
+ * IPs. This one account-wide counter caps owner code attempts (all IPs
+ * together) per window. Same type and `admin.rl.` prefix as the IP guards,
+ * so the daily purge removes it. Rotating ADMIN_PASSWORD voids every pending
+ * owner step before it reaches this counter; ADMIN_OWNER_2FA_DISABLE=1 skips
+ * the code step entirely.
+ */
+export const OWNER_CODE_GUARD_ID = 'admin.rl.owner-2fa';
+export const OWNER_CODE_LIMIT = 10;
+export const OWNER_CODE_WINDOW_MS = 15 * 60 * 1000;
+
+export function reserveOwnerCodeAttempt(now: Date = new Date()): Promise<AttemptReservation> {
+  return reserveSlot(OWNER_CODE_GUARD_ID, OWNER_CODE_LIMIT, OWNER_CODE_WINDOW_MS, now);
+}
+
+/** Gives back the owner code attempt an accepted code reserved. Never throws. */
+export async function releaseOwnerCodeAttempt(): Promise<void> {
+  try {
+    await adminClient().patch(OWNER_CODE_GUARD_ID).dec({ count: 1 }).commit({ visibility: 'async' });
+  } catch (err) {
+    console.error('[admin/loginGuard] owner code release failed', err instanceof Error ? err.message : 'unknown');
   }
 }
 

@@ -25,6 +25,7 @@ export function adminHrefFor(type: string, id: string): string {
     case 'productionPageCopy':
     case 'aiPoweredPageCopy':
     case 'contactPageCopy':
+    case 'aboutPageCopy':
       return `/admin/pages/${type}`;
     case 'adminUser':
       return `/admin/users/${pid}`;
@@ -32,6 +33,8 @@ export function adminHrefFor(type: string, id: string): string {
       return `/admin/messages/${pid}`;
     case 'sanity.imageAsset':
       return `/admin/media/${pid}`;
+    case 'redirect':
+      return `/admin/redirects/${pid}`;
     default:
       return '/admin';
   }
@@ -48,9 +51,11 @@ export const TYPE_LABELS: Record<string, string> = {
   productionPageCopy: 'Prodüksiyon sayfası',
   aiPoweredPageCopy: 'AI sayfası',
   contactPageCopy: 'İletişim sayfası',
+  aboutPageCopy: 'Hakkımızda sayfası',
   adminUser: 'Kullanıcı',
   adminMessage: 'Mesaj',
   'sanity.imageAsset': 'Görsel',
+  redirect: 'Yönlendirme',
 };
 
 /** Revision history of a document (F3). */
@@ -84,6 +89,8 @@ export function publicHrefFor(type: string, slug?: string | null): string | null
       return '/ai-powered';
     case 'contactPageCopy':
       return '/contact';
+    case 'aboutPageCopy':
+      return '/about';
     default:
       return null;
   }
@@ -98,6 +105,7 @@ export function editCapabilityFor(type: string): Capability {
     case 'productionPageCopy':
     case 'aiPoweredPageCopy':
     case 'contactPageCopy':
+    case 'aboutPageCopy':
       return 'pages.edit';
     case 'siteAssets':
       return 'assets.edit';

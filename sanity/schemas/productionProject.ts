@@ -17,6 +17,7 @@ export const productionProject = defineType({
     { name: 'basic', title: 'Temel', default: true },
     { name: 'images', title: 'Görseller' },
     { name: 'credits', title: 'Künye' },
+    { name: 'seo', title: 'SEO' },
   ],
   fields: [
     orderRankField({ type: 'productionProject' }),
@@ -109,6 +110,36 @@ export const productionProject = defineType({
       title: 'Retoucherlar',
       type: 'array',
       of: [{ type: 'reference', to: [{ type: 'photographer' }] }],
+    }),
+
+    defineField({
+      group: 'seo',
+      name: 'seo',
+      title: 'SEO',
+      type: 'object',
+      description:
+        'İsteğe bağlı. Boş alanlarda detay sayfası bugünkü gibi "Marka — Başlık", kısa açıklama ve kapak görselini kullanır.',
+      options: { collapsible: true, collapsed: false },
+      fields: [
+        defineField({
+          name: 'title',
+          title: 'Arama başlığı',
+          type: 'localizedString',
+          description: 'Site adı eki (" | f/2.8 Production Agency") otomatik eklenir. Toplam ~60 karakter idealdir.',
+        }),
+        defineField({
+          name: 'description',
+          title: 'Arama açıklaması',
+          type: 'localizedText',
+          description: 'Meta açıklama. 150–160 karakter idealdir.',
+        }),
+        defineField({
+          name: 'ogImage',
+          title: 'Paylaşım görseli (OG)',
+          type: 'image',
+          description: 'Boşsa kapak görseli kullanılır. 1200×630 önerilir.',
+        }),
+      ],
     }),
   ],
   orderings: [orderRankOrdering],

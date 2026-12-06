@@ -15,6 +15,7 @@ import { formatAbsolute } from '../../_ui/RelativeTime';
 import { useToast } from '../../_ui/Toast';
 import { useAdminUser } from '../../_ui/useAdminUser';
 import { deleteMediaAction, updateMediaMetaAction } from './actions';
+import { ReplaceImage } from './ReplaceImage';
 import './media.css';
 
 const PREVIEW_SIZES = '(max-width: 1023px) 100vw, 60vw';
@@ -26,6 +27,7 @@ export function MediaDetailView({ detail }: { detail: MediaDetail }) {
   const user = useAdminUser();
   const canEdit = user.can('media.edit');
   const canDelete = user.can('media.delete');
+  const canReplace = user.can('media.replace');
 
   const [saved, setSaved] = useState({
     title: asset.title ?? '',
@@ -189,6 +191,8 @@ export function MediaDetailView({ detail }: { detail: MediaDetail }) {
             </ul>
           )}
         </section>
+
+        {canReplace ? <ReplaceImage assetId={asset.id} uses={usedBy.length} /> : null}
 
         {canDelete ? (
           <section className="a-media-danger" aria-labelledby="a-media-danger-title">
