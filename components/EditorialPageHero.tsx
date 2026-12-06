@@ -1,7 +1,9 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import Image from '@/components/Image';
 import { HeroReveal } from '@/components/HeroReveal';
+import { coverSizes } from '@/lib/imageSizes';
 import { DisplayCase } from '@/components/DisplayCase';
 import { translations, type Lang } from '@/lib/translations';
 
@@ -13,6 +15,12 @@ interface EditorialPageHeroProps {
   lang: Lang;
   /** When set, overrides translation defaults (e.g. Redis-backed page copy). */
   heroCopy?: { label: string; title: string; description?: string };
+  /**
+   * Work behind the page title. Every index page opens on real work, so a
+   * brand sees what we make before it reads what we say. Omitted → the page
+   * falls back to the flat editorial header.
+   */
+  backdrop?: { src: string; alt: string } | null;
   children?: ReactNode;
   scrollSnap?: boolean;
   showScroll?: boolean;
@@ -20,13 +28,15 @@ interface EditorialPageHeroProps {
 }
 
 /**
- * Full-viewport editorial hero — shared layout, animation, and scroll hint
- * across Production, AI Based, About (with or without stats/footer slot).
+ * The shared page header for every index page. With `backdrop` it is a
+ * full-bleed frame of real work with the title over it; without one it falls
+ * back to the flat editorial header (same copy, same type scale).
  */
 export function EditorialPageHero({
   page,
   lang,
   heroCopy,
+  backdrop,
   children,
   scrollSnap = false,
   showScroll = true,
@@ -73,20 +83,44 @@ export function EditorialPageHero({
   void scrollSnap;
   void showScroll;
 
+  const inner = (
+    <HeroReveal className="editorial-hero__inner">
+      <div className="editorial-hero__title">
+        {copy.label ? <span className="section-label">{copy.label}</span> : null}
+        <h1 className="heading-hero" style={{ whiteSpace: 'pre-line' }}>
+          <DisplayCase>{copy.title}</DisplayCase>
+        </h1>
+      </div>
+      {copy.description ? (
+        <p className="editorial-hero__intro body-text text-muted-body">{copy.description}</p>
+      ) : null}
+      {children ? <div className="editorial-hero__extra">{children}</div> : null}
+    </HeroReveal>
+  );
+
+  if (!backdrop?.src) {
+    return <section className={`editorial-hero ${className}`.trim()}>{inner}</section>;
+  }
+
   return (
-    <section className={`editorial-hero ${className}`.trim()}>
-      <HeroReveal className="editorial-hero__inner">
-        <div className="editorial-hero__title">
-          {copy.label ? <span className="section-label">{copy.label}</span> : null}
-          <h1 className="heading-hero" style={{ whiteSpace: 'pre-line' }}>
-            <DisplayCase>{copy.title}</DisplayCase>
-          </h1>
-        </div>
-        {copy.description ? (
-          <p className="editorial-hero__intro body-text text-muted-body">{copy.description}</p>
-        ) : null}
-        {children ? <div className="editorial-hero__extra">{children}</div> : null}
-      </HeroReveal>
+    <section className={`editorial-hero editorial-hero--work ${className}`.trim()}>
+      <div className="editorial-hero__media" aria-hidden={false}>
+        <Image
+          src={backdrop.src}
+          alt={backdrop.alt}
+          fill
+          sizes={coverSizes(backdrop.src, [
+            { media: '(max-width: 767px)', width: 100, height: 112 },
+            { width: 100, height: 72 },
+          ])}
+          loading="eager"
+          fetchPriority="high"
+          quality={85}
+          className="object-cover"
+        />
+        <div className="editorial-hero__scrim" aria-hidden />
+      </div>
+      {inner}
     </section>
   );
 }

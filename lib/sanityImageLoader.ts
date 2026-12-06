@@ -24,3 +24,20 @@ export function sanityImageLoader({ src, width, quality }: ImageLoaderProps): st
   url.searchParams.set('auto', 'format');
   return url.toString();
 }
+
+/**
+ * A 24px-wide blurred copy of a Sanity image, for `blurDataURL`. Next puts the
+ * value straight into a `background-image`, so a URL works like a data URI —
+ * and Sanity's own CDN makes it, so no build-time metadata is needed. Without
+ * one, a first-screen photograph is a black box until it decodes.
+ */
+export function sanityLqipUrl(src: string): string | undefined {
+  if (!isSanityImageUrl(src)) return undefined;
+  const url = new URL(src);
+  url.searchParams.set('w', '24');
+  url.searchParams.set('q', '20');
+  url.searchParams.set('blur', '20');
+  url.searchParams.set('fit', 'max');
+  url.searchParams.set('auto', 'format');
+  return url.toString();
+}

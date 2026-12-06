@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { CaseCta, CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
 import { WorkStrip } from '@/components/gallery/WorkStrip';
 import { formatRoles } from '@/lib/artistRoles';
 import { Footer } from '@/components/Footer';
-import { getAiPoweredWorks, getPageCopy } from '@/lib/cms';
+import { getAiPoweredWorks, getSiteContact, getPageCopy } from '@/lib/cms';
+import { toTagCase } from '@/lib/displayCase';
 import { getServerLang } from '@/lib/serverLang';
 import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
 import { getAiWorkSeoFromSanity } from '@/lib/sanity.aiPowered';
@@ -62,6 +63,7 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
   const lang = await getServerLang();
 
   const copy = await getPageCopy('aiPowered', lang);
+  const { footerCta } = await getSiteContact(lang);
   const categoryLabels: Record<string, string> = {
     fullAi: copy.filters.fullAi,
     hybrid: copy.filters.hybrid,
@@ -83,7 +85,11 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           projectNav: 'Çalışmalar arası gezinme',
           more: 'Diğer işler',
           moreLabel: 'Seçki',
-          imageIndex: 'Görsel',
+          delivery: 'Teslimat',
+          images: (n: number) => `${n} görsel`,
+          disciplineHybrid: 'AI üretim + fotoğraf çekimi',
+          disciplineFullAi: 'Tamamen AI üretim',
+          ctaAction: 'Proje başlat',
         }
       : {
           agency: 'Agency',
@@ -97,7 +103,11 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           projectNav: 'Work navigation',
           more: 'More work',
           moreLabel: 'Selection',
-          imageIndex: 'Image',
+          delivery: 'Delivery',
+          images: (n: number) => `${n} image${n === 1 ? '' : 's'}`,
+          disciplineHybrid: 'AI generation + photo shoot',
+          disciplineFullAi: 'Fully AI-generated',
+          ctaAction: 'Start a project',
         };
 
   const roleLabels =
@@ -118,11 +128,25 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
   const prev = index > 0 ? listed[index - 1] : null;
   const next = listed.length > 1 ? listed[(index + 1) % listed.length] : null;
 
+  /**
+   * "Hibrit" on its own tells a brand nothing. Spell the mix out from data the
+   * work already carries — the category plus whether a photographer is in the
+   * credits — so the row reads as a discipline, not a CMS enum.
+   */
+  const disciplines =
+    work.category === 'hybrid'
+      ? labels.disciplineHybrid
+      : credits.photographers.length
+        ? labels.disciplineHybrid
+        : labels.disciplineFullAi;
+  const typeValue = `${categoryLabel} — ${disciplines}`;
+
   // Tags get their own .tag-list in the rail, so they are not repeated here
   const meta: CaseMetaItem[] = [
     ...(work.year ? [{ label: labels.year, value: String(work.year) }] : []),
     ...(work.agency ? [{ label: labels.agency, value: work.agency }] : []),
-    { label: labels.type, value: categoryLabel },
+    { label: labels.type, value: typeValue },
+    ...(work.images.length > 1 ? [{ label: labels.delivery, value: labels.images(work.images.length) }] : []),
     ...(credits.aiArtists.length
       ? [{ label: roleLabel('AI_ARTIST'), value: <CasePeople people={credits.aiArtists} /> }]
       : []),
@@ -133,6 +157,12 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
       ? [{ label: roleLabel('RETOUCHER'), value: <CasePeople people={credits.retouchers} /> }]
       : []),
   ];
+
+  /** Internal metadata casing reads as a label; the brand is already above. */
+  const brandKey = (work.brand ?? '').trim().toLocaleLowerCase('tr');
+  const displayTags = (work.tags ?? [])
+    .filter((tag) => tag.trim().toLocaleLowerCase('tr') !== brandKey)
+    .map((tag) => toTagCase(tag, lang));
 
   // Up to 6 other works, same category first
   const others = listed
@@ -169,9 +199,7 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
             title={work.title || work.brand}
             description={work.description || undefined}
             meta={meta}
-            tags={work.tags}
-            imageCount={work.images.length}
-            imageIndexLabel={labels.imageIndex}
+            tags={displayTags}
           >
             {work.instagramUrl ? (
               <a
@@ -191,6 +219,13 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
             imageAlt={work.imageAlt || `${work.brand} — ${work.title}`}
           />
         </CaseLayout>
+
+        <CaseCta
+          label={footerCta.label}
+          heading={footerCta.heading}
+          action={labels.ctaAction}
+          href="/contact"
+        />
 
         <WorkStrip
           id="more-work"

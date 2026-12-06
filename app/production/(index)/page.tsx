@@ -3,7 +3,9 @@ import { Footer } from '@/components/Footer';
 import { EditorialPageHero } from '@/components/EditorialPageHero';
 import { HeroSnapBody } from '@/components/HeroSnapBody';
 import { ProductionSnapContainer } from '@/components/ProductionSnapContainer';
-import { getSelectedWorks, getPageCopy, getProductionProjects } from '@/lib/cms';
+import { getClientLogos, getSelectedWorks, getPageCopy, getProductionProjects } from '@/lib/cms';
+import { LogoWall } from '@/components/gallery/LogoWall';
+import { workBackdrop } from '@/lib/heroBackdrop';
 import { getServerLang } from '@/lib/serverLang';
 import { generatePageMetadata } from '@/lib/seo';
 import { ProductionMarquee } from '../components/ProductionMarquee';
@@ -18,11 +20,14 @@ export const revalidate = 60;
 
 export default async function ProductionPage() {
   const lang = await getServerLang();
-  const [copy, selectedWorks, projects] = await Promise.all([
+  const [copy, selectedWorks, projects, clientLogos] = await Promise.all([
     getPageCopy('production', lang),
     getSelectedWorks(),
     getProductionProjects(),
+    getClientLogos(),
   ]);
+
+  const backdrop = workBackdrop(selectedWorks, 0);
 
   const heroCopy = {
     label: copy.sectionLabel,
@@ -32,8 +37,10 @@ export default async function ProductionPage() {
 
   return (
     <ProductionSnapContainer>
-      <EditorialPageHero page="production" lang={lang} heroCopy={heroCopy} />
+      <EditorialPageHero page="production" lang={lang} heroCopy={heroCopy} backdrop={backdrop} />
       <HeroSnapBody className="bg-th-bg text-th-fg">
+        {/* Brand proof within the first two screens */}
+        <LogoWall logos={clientLogos} label={copy.sectionLabel} />
         {/* Work first: case studies (when published in Studio) and the roster's work, then services and process */}
         <ProductionProjectsGrid
           projects={projects}

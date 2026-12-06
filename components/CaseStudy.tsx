@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Tile } from '@/components/gallery/Tile';
-import { CaseImageIndex } from '@/components/case/CaseImageIndex';
 import type { CreditPerson } from '@/lib/aiPoweredWorks';
 import { coverSizes } from '@/lib/imageSizes';
 
@@ -17,29 +16,16 @@ interface CaseRailProps {
   title: string;
   description?: string;
   meta: CaseMetaItem[];
-  /** Number of gallery images — drives the mono image index (hidden for one image). */
-  imageCount: number;
-  imageIndexLabel: string;
   tags?: string[];
   children?: ReactNode;
 }
 
 /**
  * Work info: from 1024px a sticky left rail (back link, brand, title, intro,
- * credits, tags, image index); below that a compact block that sits under the
- * first image. Server component; only the image index is client code.
+ * credits, tags); below that a compact block that sits under the opening
+ * image. Server component.
  */
-export function CaseRail({
-  back,
-  eyebrow,
-  title,
-  description,
-  meta,
-  imageCount,
-  imageIndexLabel,
-  tags,
-  children,
-}: CaseRailProps) {
+export function CaseRail({ back, eyebrow, title, description, meta, tags, children }: CaseRailProps) {
   return (
     <aside className="case-rail">
       <div className="case-rail__inner">
@@ -69,7 +55,6 @@ export function CaseRail({
           </ul>
         ) : null}
         {children}
-        {imageCount > 1 ? <CaseImageIndex count={imageCount} label={imageIndexLabel} /> : null}
       </div>
     </aside>
   );
@@ -123,7 +108,7 @@ export function NextWork({ ariaLabel, next, prev }: NextWorkProps) {
         alt={next.imageAlt}
         sizes={coverSizes(next.imageSrc, [
           { media: '(max-width: 767px)', width: 100, height: 125 },
-          { width: 100, height: 42.9 },
+          { width: 100, height: 56.25 },
         ])}
         title={next.title}
         meta={`${next.label} →`}
@@ -132,5 +117,31 @@ export function NextWork({ ariaLabel, next, prev }: NextWorkProps) {
         className="case-next__tile"
       />
     </nav>
+  );
+}
+
+interface CaseCtaProps {
+  label: string;
+  heading: string;
+  action: string;
+  href: string;
+}
+
+/**
+ * The ask, right where a brand finishes the work — the site footer drops its
+ * own copy of this block on work pages so the page does not say it twice.
+ */
+export function CaseCta({ label, heading, action, href }: CaseCtaProps) {
+  return (
+    <section className="g-section case-cta">
+      <div className="g-inner case-cta__inner">
+        <span className="section-label">{label}</span>
+        <p className="case-cta__heading">{heading}</p>
+        <Link href={href} className="case-cta__action">
+          {action}
+          <span aria-hidden> →</span>
+        </Link>
+      </div>
+    </section>
   );
 }

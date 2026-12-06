@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { CaseCta, CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
 import { Footer } from '@/components/Footer';
-import { getProductionProjects, type ProductionProject } from '@/lib/cms';
+import { getProductionProjects, getSiteContact, type ProductionProject } from '@/lib/cms';
 import { getServerLang } from '@/lib/serverLang';
 import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
 import { getProductionProjectSeoFromSanity } from '@/lib/sanity.productionProjects';
@@ -31,7 +31,8 @@ const LABELS: Record<Lang, Record<string, string>> = {
     photographers: 'Photography',
     retouchers: 'Retouch',
     nav: 'Project navigation',
-    image: 'Image',
+    delivery: 'Delivery',
+    ctaAction: 'Start a project',
     prev: 'Previous project',
     next: 'Next project',
   },
@@ -43,7 +44,8 @@ const LABELS: Record<Lang, Record<string, string>> = {
     photographers: 'Fotoğraf',
     retouchers: 'Rötuş',
     nav: 'Projeler arası gezinme',
-    image: 'Görsel',
+    delivery: 'Teslimat',
+    ctaAction: 'Proje başlat',
     prev: 'Önceki proje',
     next: 'Sonraki proje',
   },
@@ -106,6 +108,9 @@ export default async function ProductionProjectPage({ params }: PageProps) {
   const next = projects.length > 1 ? projects[(index + 1) % projects.length] : null;
   const l = LABELS[lang];
   const description = describe(project, lang);
+  const { footerCta } = await getSiteContact(lang);
+  const imageCountLabel =
+    lang === 'tr' ? `${project.images.length} görsel` : `${project.images.length} image${project.images.length === 1 ? '' : 's'}`;
 
   // Client sits above the title, so it isn't repeated in the credits row
   const meta: CaseMetaItem[] = [
@@ -113,6 +118,7 @@ export default async function ProductionProjectPage({ params }: PageProps) {
     ...(project.year ? [{ label: l.year, value: String(project.year) }] : []),
     ...(project.photographers.length ? [{ label: l.photographers, value: <CasePeople people={project.photographers} /> }] : []),
     ...(project.retouchers.length ? [{ label: l.retouchers, value: <CasePeople people={project.retouchers} /> }] : []),
+    ...(project.images.length > 1 ? [{ label: l.delivery, value: imageCountLabel }] : []),
   ];
 
   const creativeWorkLd = getCreativeWorkStructuredData(getSiteUrl(), {
@@ -136,8 +142,6 @@ export default async function ProductionProjectPage({ params }: PageProps) {
             title={project.title}
             description={description || undefined}
             meta={meta}
-            imageCount={project.images.length}
-            imageIndexLabel={l.image}
           />
 
           <AiWorkGalleryColumn
@@ -147,6 +151,8 @@ export default async function ProductionProjectPage({ params }: PageProps) {
             transitionPrefix="production-project"
           />
         </CaseLayout>
+
+        <CaseCta label={footerCta.label} heading={footerCta.heading} action={l.ctaAction} href="/contact" />
 
         {next ? (
           <NextWork

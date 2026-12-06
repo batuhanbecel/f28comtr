@@ -1592,6 +1592,71 @@ body[data-lightbox-open] nav {
   grid-column: 1 / -1;
 }
 
+/* ─── Index page header over work ─────────────────────────────────────────
+   One hero language across the site: the page opens on a frame of real work
+   with the title over it, instead of a word on a flat ground. The copy keeps
+   the same structure and type scale as the flat header, so a page without an
+   image (no published work yet) still reads as the same system.            */
+.editorial-hero--work {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 78svh;
+  padding-block: calc(var(--site-header-offset) + 2rem) 3rem;
+  border-bottom: none;
+}
+@media (min-width: 768px) {
+  .editorial-hero--work {
+    min-height: 82svh;
+    padding-block: calc(var(--site-header-offset) + 3rem) 4rem;
+  }
+}
+.editorial-hero__media {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  /* The frame is dark before the photo paints, so the white copy over it is
+     never white-on-white while loading. */
+  background: rgb(var(--c-bg));
+}
+.editorial-hero__scrim {
+  position: absolute;
+  inset: 0;
+  /* Readable strip under the copy, a short fade under the header. */
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.42) 0%, transparent 22%),
+    linear-gradient(to top, rgb(0 0 0 / 0.78) 0%, rgb(0 0 0 / 0.42) 38%, rgb(0 0 0 / 0.1) 68%);
+}
+/* Over a photograph the copy is always light, in either theme. */
+.editorial-hero--work,
+.editorial-hero--work .section-label,
+.editorial-hero--work .heading-hero,
+.editorial-hero--work .editorial-hero__intro {
+  color: rgb(255 255 255);
+}
+.editorial-hero--work .editorial-hero__intro {
+  color: rgb(255 255 255 / 0.84);
+}
+.editorial-hero--work .editorial-hero__inner {
+  width: 100%;
+}
+@media (min-width: 1024px) {
+  /* The intro sits beside the title rather than under it: the title can run
+     to the display scale without pushing the sentence off the frame. */
+  .editorial-hero--work .editorial-hero__inner {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
+    align-items: end;
+    column-gap: 4rem;
+    row-gap: 1.5rem;
+  }
+  .editorial-hero--work .editorial-hero__inner > :not(.editorial-hero__title):not(.editorial-hero__extra) {
+    justify-self: start;
+    width: 100%;
+  }
+}
+
 /* ─── About — the studio in numbers ─────────────────────────────────────── */
 .about-stats__grid {
   display: grid;
@@ -1766,29 +1831,6 @@ body[data-lightbox-open] nav {
   font-size: 0.9375rem;
   line-height: 1.45;
 }
-.case-index {
-  display: none;
-}
-.case-index ol {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.25rem;
-}
-.case-index__btn {
-  min-width: 44px;
-  min-height: 44px;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-ui);
-  font-variant-numeric: tabular-nums;
-  color: rgb(var(--c-fg) / var(--opacity-subtle));
-  border-bottom: 1px solid transparent;
-  transition: color var(--duration-ui) var(--ease-out, ease), border-color var(--duration-ui) var(--ease-out, ease);
-}
-.case-index__btn:hover,
-.case-index__btn[aria-current='true'] {
-  color: rgb(var(--c-fg));
-  border-bottom-color: rgb(var(--c-fg));
-}
 @media (min-width: 1024px) {
   .case-layout {
     display: grid;
@@ -1805,17 +1847,26 @@ body[data-lightbox-open] nav {
   .case-layout > .case-gallery > :first-child {
     order: 0;
   }
+  /* The rail column runs the full height of the gallery, so its hairline rules
+     the whole page instead of stopping where the credits end; the inner block
+     is what sticks. */
   .case-rail {
     grid-column: 1;
     grid-row: 1;
+    align-self: stretch;
+    border-right: 1px solid rgb(var(--c-fg) / 0.12);
+  }
+  .case-rail__inner {
     position: sticky;
     top: 0;
     max-height: 100svh;
     overflow-y: auto;
-    border-right: 1px solid rgb(var(--c-fg) / 0.12);
-  }
-  .case-rail__inner {
+    /* The rail is secondary — its own scrollbar would read as a second page. */
+    scrollbar-width: none;
     padding: calc(var(--site-header-offset) + 2rem) 2rem 2.5rem;
+  }
+  .case-rail__inner::-webkit-scrollbar {
+    display: none;
   }
   .case-rail__title {
     font-size: clamp(2rem, 3.2vw, 3.25rem);
@@ -1835,9 +1886,6 @@ body[data-lightbox-open] nav {
   .case-meta__item dt {
     margin-bottom: 0;
   }
-  .case-index {
-    display: block;
-  }
 }
 .case-gallery {
   display: flex;
@@ -1847,31 +1895,54 @@ body[data-lightbox-open] nav {
 .case-gallery__col > [id^='case-img-'] {
   scroll-margin-top: 0;
 }
+/* Edge to edge at every width — the work fills the frame, phones included. */
 .case-gallery__col {
   width: 100%;
-  max-width: calc(72rem + 6rem);
-  margin-inline: auto;
-  padding-inline: 1.5rem;
+}
+/* Two up from the smallest phone: a set of squares reads as a spread instead
+   of a single-file ladder, and the page is half as long to scroll. */
+.case-gallery__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+/* The opening frame is cropped to a landscape so a uniform set still opens on
+   a wide image; the title block lands just under it on phones. */
+.case-gallery__hero {
+  aspect-ratio: 4 / 5;
 }
 @media (min-width: 768px) {
-  .case-gallery__col {
-    padding-inline: 3rem;
-  }
-  .case-gallery__pair {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
+  .case-gallery__hero {
+    aspect-ratio: 3 / 2;
   }
 }
-/* Beside the rail the gallery is edge to edge, gapless */
-@media (min-width: 1024px) {
-  .case-gallery__col {
-    max-width: none;
-    padding-inline: 0;
-  }
+.case-cta__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
 }
+.case-cta__heading {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-size: clamp(1.75rem, 4vw, 3rem);
+  max-width: 20ch;
+}
+.case-cta__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: clamp(1.125rem, 2vw, 1.5rem);
+  border-bottom: 1px solid rgb(var(--c-fg) / 0.4);
+  transition: border-color var(--duration-ui) var(--ease-out, ease);
+}
+.case-cta__action:hover {
+  border-bottom-color: rgb(var(--c-fg));
+}
+
 .case-next {
-  margin-top: 5rem;
+  margin-top: 0;
   border-top: 1px solid rgb(var(--c-fg) / 0.08);
 }
 .case-next__prev {
@@ -1882,7 +1953,8 @@ body[data-lightbox-open] nav {
 }
 @media (min-width: 768px) {
   .case-next__tile {
-    aspect-ratio: 21 / 9 !important;
+    /* 21:9 cropped the title out of artwork that carries its own type. */
+    aspect-ratio: 16 / 9 !important;
   }
 }
 
@@ -1985,6 +2057,48 @@ body[data-lightbox-open] nav {
   .bleed-grid {
     grid-template-columns: repeat(var(--cols-lg, 4), minmax(0, 1fr));
   }
+}
+
+/* An edge-to-edge roster rarely divides evenly. `--span-*` closes the last row
+   by widening its orphans; `--start-*` centres it when widening would crop the
+   portrait too hard. A widened tile keeps the row height, so its ratio is the
+   cell ratio multiplied by the span. */
+.bleed-grid--fill > li {
+  --span: var(--span-sm, 1);
+  grid-column: span var(--span);
+}
+.bleed-grid--fill > li.starts-last-sm {
+  grid-column-start: var(--start-sm, auto);
+}
+@media (min-width: 768px) {
+  .bleed-grid--fill > li {
+    --span: var(--span-md, 1);
+  }
+  .bleed-grid--fill > li.starts-last-md {
+    grid-column-start: var(--start-md, auto);
+  }
+}
+@media (min-width: 1280px) {
+  .bleed-grid--fill > li {
+    --span: var(--span-lg, 1);
+  }
+  .bleed-grid--fill > li.starts-last-lg {
+    grid-column-start: var(--start-lg, auto);
+  }
+}
+
+/* An always-visible credit sits on whatever the photograph happens to be, so
+   the strip behind it has to carry 4.5:1 on a bright frame, not just a dark
+   one. The short 0.62 fade did not on a pale sky. */
+.tile--credit .tile__credit,
+.work-mosaic .tile__credit {
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.82) 0%,
+    rgb(0 0 0 / 0.52) 42%,
+    rgb(0 0 0 / 0.14) 72%,
+    transparent 100%
+  );
 }
 
 .tile {
@@ -3037,6 +3151,30 @@ body[data-lightbox-open] nav {
     gap: 2rem;
   }
 }
+/* Over a photo the bar is transparent, so white-on-white (or black-on-black)
+   could drop below 4.5:1. A short gradient in the page colour sits behind the
+   type — invisible on a flat page, enough contrast on a bright image. It is
+   dropped once the frosted bar takes over. */
+.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 180%;
+  pointer-events: none;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--c-bg) / 0.72) 0%,
+    rgb(var(--c-bg) / 0.38) 55%,
+    transparent 100%
+  );
+  transition: opacity var(--duration-hover) var(--ease-brand);
+}
+.site-header.is-scrolled::before,
+body[data-menu-open] .site-header::before {
+  opacity: 0;
+}
+
 .site-header.is-scrolled {
   padding-block: 0.75rem;
   background: rgb(var(--c-bg) / 0.72);
@@ -3075,6 +3213,8 @@ body[data-menu-open] .site-header {
   display: inline-flex;
   align-items: baseline;
   gap: 0.5rem;
+  /* 44px minimum pointer target (WCAG 2.5.8) — 42px before. */
+  min-height: 2.75rem;
   padding-block: 0.6rem;
   font-size: 0.9375rem;
   color: rgb(var(--c-fg) / 0.68);
@@ -3140,6 +3280,9 @@ body[data-menu-open] .site-header {
   color: rgb(var(--c-fg));
 }
 .site-nav__cta {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   font-size: 0.9375rem;
   color: rgb(var(--c-fg));
   white-space: nowrap;

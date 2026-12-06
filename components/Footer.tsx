@@ -14,8 +14,10 @@ import { useLanguage } from '@/context/LanguageContext';
  */
 export function Footer() {
   const { t, contactInfo: ctxContact, footerCta } = useLanguage();
-  // The contact page already is the call to action — don't repeat it there.
-  const showCta = usePathname() !== '/contact';
+  const pathname = usePathname();
+  // The contact page already is the call to action, and a work page carries
+  // its own (CaseCta) right under the gallery — don't say it twice.
+  const showCta = pathname !== '/contact' && !/^\/(ai-powered|production)\/works\//.test(pathname);
   const contactInfo = {
     email: ctxContact.email || staticContactInfo.email,
     instagram: ctxContact.instagram || staticContactInfo.instagram,

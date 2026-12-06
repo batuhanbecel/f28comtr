@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getPartnerLogos, getClientLogos, getPhotographers, getPageCopy, getSelectedWorks } from '@/lib/cms';
 import { ProductionMarquee } from '@/app/production/components/ProductionMarquee';
+import { workBackdrop } from '@/lib/heroBackdrop';
 import { getServerLang } from '@/lib/serverLang';
 import { Footer } from '@/components/Footer';
 import { EditorialPageHero } from '@/components/EditorialPageHero';
@@ -35,9 +36,11 @@ export default async function AboutPage() {
     photographerCount: photographers.length,
   }).hero;
 
+  const backdrop = workBackdrop(selectedWorks, 1);
+
   return (
     <ProductionSnapContainer>
-      <EditorialPageHero page="about" lang={lang} heroCopy={heroCopy} />
+      <EditorialPageHero page="about" lang={lang} heroCopy={heroCopy} backdrop={backdrop} />
 
       <HeroSnapBody>
         {/* The work leads — the page would otherwise be text and logos only */}

@@ -3,14 +3,17 @@ import { Footer } from '@/components/Footer';
 import { EditorialPageHero } from '@/components/EditorialPageHero';
 import { HeroSnapBody } from '@/components/HeroSnapBody';
 import { ProductionSnapContainer } from '@/components/ProductionSnapContainer';
-import { getPageCopy } from '@/lib/cms';
+import { getPageCopy, getSelectedWorks } from '@/lib/cms';
+import { workBackdrop } from '@/lib/heroBackdrop';
 import { getServerLang } from '@/lib/serverLang';
 import { ContactChannels } from './ContactChannels';
 import { ContactForm } from './ContactForm';
 
 export async function ContactPageContent() {
   const lang = await getServerLang();
-  const copy = await getPageCopy('contact', lang);
+  const [copy, selectedWorks] = await Promise.all([getPageCopy('contact', lang), getSelectedWorks()]);
+
+  const backdrop = workBackdrop(selectedWorks, 2);
 
   const heroCopy = {
     label: copy.sectionLabel,
@@ -20,7 +23,7 @@ export async function ContactPageContent() {
 
   return (
     <ProductionSnapContainer>
-      <EditorialPageHero page="contact" lang={lang} heroCopy={heroCopy} />
+      <EditorialPageHero page="contact" lang={lang} heroCopy={heroCopy} backdrop={backdrop} />
 
       <HeroSnapBody className="bg-th-bg">
         <ContactChannels copy={copy} />
