@@ -1778,12 +1778,24 @@ body[data-lightbox-open] nav {
 /* ─── Work pages (case study) ─────────────────────────────────────────────
    From 1024px: sticky info rail left (--case-rail), gapless gallery right.
    Below: first image full bleed, then the compact info, then the rest.
-   The next work's cover closes the page.                                */
+   The page closes on .case-more: next work large, previous + others beside.
+
+   The site header is a solid bar of one fixed height here. Transparent, it
+   straddled the rail and the photograph, so half the nav sat on black and half
+   on whatever the opening image was.                                      */
+:root {
+  --case-header: 4.25rem;
+}
+@media (min-width: 768px) {
+  :root {
+    --case-header: 5rem;
+  }
+}
 .case-layout {
   --case-rail: min(32vw, 440px);
   display: flex;
   flex-direction: column;
-  padding-top: var(--site-header-offset);
+  padding-top: var(--case-header);
 }
 /* Phones/tablets: the gallery's first group sits above the info block */
 .case-layout > .case-gallery {
@@ -1836,7 +1848,6 @@ body[data-lightbox-open] nav {
     display: grid;
     grid-template-columns: var(--case-rail) minmax(0, 1fr);
     align-items: start;
-    padding-top: 0;
   }
   .case-layout > .case-gallery {
     display: flex;
@@ -1858,12 +1869,13 @@ body[data-lightbox-open] nav {
   }
   .case-rail__inner {
     position: sticky;
-    top: 0;
-    max-height: 100svh;
+    top: var(--case-header);
+    max-height: calc(100svh - var(--case-header));
     overflow-y: auto;
     /* The rail is secondary — its own scrollbar would read as a second page. */
     scrollbar-width: none;
-    padding: calc(var(--site-header-offset) + 2rem) 2rem 2.5rem;
+    /* Left edge on the logo's line */
+    padding: 2.5rem 1.75rem 2.5rem 3rem;
   }
   .case-rail__inner::-webkit-scrollbar {
     display: none;
@@ -1916,11 +1928,30 @@ body[data-lightbox-open] nav {
     aspect-ratio: 3 / 2;
   }
 }
+/* Closing rows share the header's side padding, so the logo, the credits, the
+   ask and "more work" all start on one line. */
+.case-cta {
+  border-top: 1px solid rgb(var(--c-fg) / 0.12);
+}
 .case-cta__inner {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  gap: 1.5rem;
+  padding: 3.5rem 1.5rem;
+}
+.case-cta__copy {
+  display: grid;
   gap: 1rem;
+}
+@media (min-width: 768px) {
+  .case-cta__inner {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 3rem;
+    padding: 5rem 3rem;
+  }
 }
 .case-cta__heading {
   font-family: var(--font-display), system-ui, sans-serif;
@@ -1932,6 +1963,8 @@ body[data-lightbox-open] nav {
 .case-cta__action {
   display: inline-flex;
   align-items: center;
+  gap: 0.35em;
+  white-space: nowrap;
   min-height: 44px;
   font-size: clamp(1.125rem, 2vw, 1.5rem);
   border-bottom: 1px solid rgb(var(--c-fg) / 0.4);
@@ -1941,20 +1974,100 @@ body[data-lightbox-open] nav {
   border-bottom-color: rgb(var(--c-fg));
 }
 
-.case-next {
-  margin-top: 0;
-  border-top: 1px solid rgb(var(--c-fg) / 0.08);
+/* More work — one block: next work large on the right, previous + up to three
+   others beside it. Phones/tablets: next on top, the others two up.
+   Tile box sizes are mirrored in components/CaseStudy.tsx (MORE_*_SLOTS). */
+.case-more {
+  border-top: 1px solid rgb(var(--c-fg) / 0.12);
 }
-.case-next__prev {
-  padding-block: 1.5rem;
+.case-more__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding: 1.25rem 1.5rem;
 }
-.case-next__tile {
-  aspect-ratio: 4 / 5 !important;
+.case-more__title {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 600;
+  font-size: clamp(1.375rem, 2.2vw, 2rem);
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+.case-more__all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  min-height: 44px;
+}
+.case-more__grid {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.case-more__next {
+  grid-column: 1 / -1;
+  aspect-ratio: 4 / 5;
+}
+.case-more__small {
+  aspect-ratio: 1;
+}
+@media (max-width: 1023px) {
+  .case-more__grid[data-small='1'] .case-more__small,
+  .case-more__grid[data-small='3'] .case-more__next + .case-more__small {
+    grid-column: 1 / -1;
+    aspect-ratio: 3 / 2;
+  }
+}
+.case-more__grid .tile {
+  height: 100%;
+}
+.case-more__small .tile__credit {
+  padding: 3rem 1rem 0.9rem;
+}
+.case-more__small .tile__title {
+  font-size: clamp(0.9375rem, 1.3vw, 1.25rem);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 @media (min-width: 768px) {
-  .case-next__tile {
-    /* 21:9 cropped the title out of artwork that carries its own type. */
-    aspect-ratio: 16 / 9 !important;
+  .case-more__head {
+    padding: 1.75rem 3rem;
+  }
+  .case-more__next {
+    aspect-ratio: 3 / 2;
+  }
+}
+@media (min-width: 1024px) {
+  .case-more__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .case-more__next {
+    grid-column: 3 / span 2;
+    grid-row: 1 / span 2;
+    aspect-ratio: 1;
+  }
+  /* The large tile sets the height; the small ones share its two rows */
+  .case-more__grid .case-more__small {
+    aspect-ratio: auto;
+    min-height: 0;
+  }
+  .case-more__grid[data-small='1'] .case-more__small {
+    grid-column: 1 / span 2;
+    grid-row: 1 / span 2;
+  }
+  .case-more__grid[data-small='2'] .case-more__small,
+  .case-more__grid[data-small='3'] .case-more__next + .case-more__small {
+    grid-column: 1 / span 2;
+  }
+  .case-more__grid[data-small='0'] {
+    grid-template-rows: none;
+  }
+  .case-more__grid[data-small='0'] .case-more__next {
+    grid-column: 1 / -1;
+    grid-row: auto;
+    aspect-ratio: 16 / 9;
   }
 }
 
@@ -3189,6 +3302,17 @@ body[data-menu-open] .site-header::before {
 .site-header.is-hidden {
   transform: translateY(-100%);
 }
+/* Work pages: one solid bar at a fixed height (see .case-layout) */
+body:has(.case-layout) .site-header {
+  height: var(--case-header);
+  padding-block: 0;
+  background: rgb(var(--c-bg));
+  border-bottom-color: rgb(var(--c-fg) / 0.12);
+  backdrop-filter: none;
+}
+body:has(.case-layout) .site-header::before {
+  content: none;
+}
 body[data-menu-open] .site-header {
   background: transparent;
   border-bottom-color: transparent;
@@ -3282,6 +3406,7 @@ body[data-menu-open] .site-header {
 .site-nav__cta {
   display: inline-flex;
   align-items: center;
+  gap: 0.35em;
   min-height: 2.75rem;
   font-size: 0.9375rem;
   color: rgb(var(--c-fg));

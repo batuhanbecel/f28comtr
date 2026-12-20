@@ -2,8 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseCta, CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
-import { WorkStrip } from '@/components/gallery/WorkStrip';
+import { CaseCta, CaseLayout, CaseMore, CasePeople, CaseRail, type CaseMetaItem } from '@/components/CaseStudy';
 import { formatRoles } from '@/lib/artistRoles';
 import { Footer } from '@/components/Footer';
 import { getAiPoweredWorks, getSiteContact, getPageCopy } from '@/lib/cms';
@@ -82,9 +81,8 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           back: 'AI-Powered',
           prevProject: 'Önceki proje',
           nextProject: 'Sonraki proje',
-          projectNav: 'Çalışmalar arası gezinme',
           more: 'Diğer işler',
-          moreLabel: 'Seçki',
+          allWorks: 'Tüm işler',
           delivery: 'Teslimat',
           images: (n: number) => `${n} görsel`,
           disciplineHybrid: 'AI üretim + fotoğraf çekimi',
@@ -100,9 +98,8 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           back: 'AI-Powered',
           prevProject: 'Previous project',
           nextProject: 'Next project',
-          projectNav: 'Work navigation',
           more: 'More work',
-          moreLabel: 'Selection',
+          allWorks: 'All work',
           delivery: 'Delivery',
           images: (n: number) => `${n} image${n === 1 ? '' : 's'}`,
           disciplineHybrid: 'AI generation + photo shoot',
@@ -122,11 +119,13 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
     retouchers: work.credits?.retouchers ?? [],
   };
 
-  // Neighbours in the AI grid order; the last work hands over to the first
-  const listed = works.filter((w) => w.slug);
+  // The other works in AI grid order, starting after this one; the last hands over to the first
+  const listed = works.filter((w) => w.slug && (w.slug === slug || w.imageSrc));
   const index = listed.findIndex((w) => w.slug === slug);
-  const prev = index > 0 ? listed[index - 1] : null;
-  const next = listed.length > 1 ? listed[(index + 1) % listed.length] : null;
+  const others = [...listed.slice(index + 1), ...listed.slice(0, index)];
+  const sameCategory = new Set(
+    others.filter((w) => w.category === work.category).map((w) => `/ai-powered/works/${w.slug}`),
+  );
 
   /**
    * "Hibrit" on its own tells a brand nothing. Spell the mix out from data the
@@ -163,19 +162,6 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
   const displayTags = (work.tags ?? [])
     .filter((tag) => tag.trim().toLocaleLowerCase('tr') !== brandKey)
     .map((tag) => toTagCase(tag, lang));
-
-  // Up to 6 other works, same category first
-  const others = listed
-    .filter((w) => w.slug !== slug && w.imageSrc)
-    .sort((a, b) => Number(b.category === work.category) - Number(a.category === work.category))
-    .slice(0, 6)
-    .map((w) => ({
-      href: `/ai-powered/works/${w.slug}`,
-      src: w.imageSrc,
-      alt: w.imageAlt || `${w.brand} — ${w.title}`,
-      title: w.title || w.brand,
-      meta: w.title ? w.brand : undefined,
-    }));
 
   const creativeWorkLd = getCreativeWorkStructuredData(getSiteUrl(), {
     url: absoluteUrl(`/ai-powered/works/${slug}`),
@@ -227,31 +213,19 @@ export default async function AiPoweredWorkPage({ params }: PageProps) {
           href="/contact"
         />
 
-        <WorkStrip
-          id="more-work"
-          label={labels.moreLabel}
+        <CaseMore
           title={labels.more}
-          items={others}
-          size="compact"
+          all={{ href: '/ai-powered', label: labels.allWorks }}
+          works={others.map((w) => ({
+            href: `/ai-powered/works/${w.slug}`,
+            src: w.imageSrc,
+            alt: w.imageAlt || [w.brand, w.title].filter(Boolean).join(' — '),
+            brand: w.brand,
+            title: w.title || undefined,
+          }))}
+          rank={(w) => (sameCategory.has(w.href) ? 0 : 1)}
+          labels={{ next: labels.nextProject, prev: labels.prevProject }}
         />
-
-        {next?.imageSrc ? (
-          <NextWork
-            ariaLabel={labels.projectNav}
-            prev={
-              prev
-                ? { href: `/ai-powered/works/${prev.slug}`, label: labels.prevProject, title: prev.title || prev.brand }
-                : null
-            }
-            next={{
-              href: `/ai-powered/works/${next.slug}`,
-              label: labels.nextProject,
-              title: next.title ? `${next.brand} — ${next.title}` : next.brand,
-              imageSrc: next.imageSrc,
-              imageAlt: next.imageAlt,
-            }}
-          />
-        ) : null}
       </main>
       <Footer />
     </>
