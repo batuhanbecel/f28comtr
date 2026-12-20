@@ -64,3 +64,21 @@ export function toNameCase(name: string): string {
     .toLocaleLowerCase('tr')
     .replace(/(^|[\s'’-])(\p{Ll})/gu, (_, lead: string, ch: string) => lead + ch.toLocaleUpperCase('tr'));
 }
+
+/**
+ * Work tags typed as internal metadata ("still life", "life style") read as
+ * labels a brand recognises: "Still Life", "Life Style". Acronyms and brand
+ * tokens keep their own spelling (AI, CGI, 3D, f/2.8).
+ */
+export function toTagCase(tag: string, lang: Lang): string {
+  if (!tag) return tag;
+  const locale = lang === 'tr' ? 'tr' : 'en';
+  const fixed = FIXED_WORDS[lang];
+  return tag.replace(WORD, (word) => {
+    const upper = word.toLocaleUpperCase(locale);
+    const pinned = fixed[upper];
+    if (pinned) return pinned;
+    const lower = word.toLocaleLowerCase(locale);
+    return lower.charAt(0).toLocaleUpperCase(locale) + lower.slice(1);
+  });
+}

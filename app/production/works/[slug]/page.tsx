@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { AiWorkGalleryColumn } from '@/app/ai-powered/components/AiWorkGalleryColumn';
-import { CaseLayout, CasePeople, CaseRail, NextWork, type CaseMetaItem } from '@/components/CaseStudy';
+import { CaseCta, CaseLayout, CaseMore, CasePeople, CaseRail, type CaseMetaItem } from '@/components/CaseStudy';
 import { Footer } from '@/components/Footer';
-import { getProductionProjects, type ProductionProject } from '@/lib/cms';
+import { getProductionProjects, getSiteContact, type ProductionProject } from '@/lib/cms';
 import { getServerLang } from '@/lib/serverLang';
 import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
 import { getProductionProjectSeoFromSanity } from '@/lib/sanity.productionProjects';
@@ -30,8 +30,10 @@ const LABELS: Record<Lang, Record<string, string>> = {
     year: 'Year',
     photographers: 'Photography',
     retouchers: 'Retouch',
-    nav: 'Project navigation',
-    image: 'Image',
+    more: 'More work',
+    all: 'All projects',
+    delivery: 'Delivery',
+    ctaAction: 'Start a project',
     prev: 'Previous project',
     next: 'Next project',
   },
@@ -42,8 +44,10 @@ const LABELS: Record<Lang, Record<string, string>> = {
     year: 'Yıl',
     photographers: 'Fotoğraf',
     retouchers: 'Rötuş',
-    nav: 'Projeler arası gezinme',
-    image: 'Görsel',
+    more: 'Diğer işler',
+    all: 'Tüm projeler',
+    delivery: 'Teslimat',
+    ctaAction: 'Proje başlat',
     prev: 'Önceki proje',
     next: 'Sonraki proje',
   },
@@ -101,11 +105,13 @@ export default async function ProductionProjectPage({ params }: PageProps) {
   const lang = await getServerLang();
 
   const project = projects[index];
-  const prev = index > 0 ? projects[index - 1] : null;
-  // The last project hands over to the first
-  const next = projects.length > 1 ? projects[(index + 1) % projects.length] : null;
+  // The other projects in order, starting after this one; the last hands over to the first
+  const others = [...projects.slice(index + 1), ...projects.slice(0, index)].filter((p) => p.imageSrc);
   const l = LABELS[lang];
   const description = describe(project, lang);
+  const { footerCta } = await getSiteContact(lang);
+  const imageCountLabel =
+    lang === 'tr' ? `${project.images.length} görsel` : `${project.images.length} image${project.images.length === 1 ? '' : 's'}`;
 
   // Client sits above the title, so it isn't repeated in the credits row
   const meta: CaseMetaItem[] = [
@@ -113,6 +119,7 @@ export default async function ProductionProjectPage({ params }: PageProps) {
     ...(project.year ? [{ label: l.year, value: String(project.year) }] : []),
     ...(project.photographers.length ? [{ label: l.photographers, value: <CasePeople people={project.photographers} /> }] : []),
     ...(project.retouchers.length ? [{ label: l.retouchers, value: <CasePeople people={project.retouchers} /> }] : []),
+    ...(project.images.length > 1 ? [{ label: l.delivery, value: imageCountLabel }] : []),
   ];
 
   const creativeWorkLd = getCreativeWorkStructuredData(getSiteUrl(), {
@@ -136,8 +143,6 @@ export default async function ProductionProjectPage({ params }: PageProps) {
             title={project.title}
             description={description || undefined}
             meta={meta}
-            imageCount={project.images.length}
-            imageIndexLabel={l.image}
           />
 
           <AiWorkGalleryColumn
@@ -148,19 +153,20 @@ export default async function ProductionProjectPage({ params }: PageProps) {
           />
         </CaseLayout>
 
-        {next ? (
-          <NextWork
-            ariaLabel={l.nav}
-            prev={prev ? { href: `/production/works/${prev.slug}`, label: l.prev, title: prev.title } : null}
-            next={{
-              href: `/production/works/${next.slug}`,
-              label: l.next,
-              title: `${next.brand} — ${next.title}`,
-              imageSrc: next.imageSrc,
-              imageAlt: next.imageAlt,
-            }}
-          />
-        ) : null}
+        <CaseCta label={footerCta.label} heading={footerCta.heading} action={l.ctaAction} href="/contact" />
+
+        <CaseMore
+          title={l.more}
+          all={{ href: '/production', label: l.all }}
+          works={others.map((p) => ({
+            href: `/production/works/${p.slug}`,
+            src: p.imageSrc,
+            alt: p.imageAlt,
+            brand: p.brand,
+            title: p.title || undefined,
+          }))}
+          labels={{ next: l.next, prev: l.prev }}
+        />
       </main>
       <Footer />
     </>

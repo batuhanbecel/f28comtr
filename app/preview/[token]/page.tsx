@@ -154,8 +154,6 @@ async function AiWorkView({ preview, lang }: { preview: Extract<SharePreview, { 
         description={work.description || undefined}
         meta={meta}
         tags={work.tags}
-        imageCount={work.images.length}
-        imageIndexLabel={c.image}
       >
         {work.instagramUrl ? (
           <a href={work.instagramUrl} target="_blank" rel="noopener noreferrer" className="g-link hover-line">
@@ -191,8 +189,6 @@ function ProductionView({ preview, lang }: { preview: Extract<SharePreview, { ty
         title={project.title || project.brand || c.untitled}
         description={description || undefined}
         meta={meta}
-        imageCount={project.images.length}
-        imageIndexLabel={c.image}
       />
       {project.images.length > 0 ? (
         <AiWorkGalleryColumn

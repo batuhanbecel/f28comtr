@@ -128,7 +128,7 @@ export function HomeV2Hero({ heroLabel, heroTitle, heroDescription, slides: slid
                   sizes={coverImageSizes(slide.src)}
                   loading={i === 0 ? 'eager' : 'lazy'}
                   fetchPriority={i === 0 ? 'high' : undefined}
-                  quality={90}
+                  quality={85}
                   unoptimized={shouldSkipOptimization(slide.src)}
                 />
               </div>
@@ -142,7 +142,7 @@ export function HomeV2Hero({ heroLabel, heroTitle, heroDescription, slides: slid
                 alt=""
                 fill
                 sizes={coverImageSizes(slides[(current + 1) % count].src)}
-                quality={90}
+                quality={85}
                 loading="lazy"
                 unoptimized={shouldSkipOptimization(slides[(current + 1) % count].src)}
               />

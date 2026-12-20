@@ -12,7 +12,11 @@ export function useScrollReveal<T extends HTMLElement>(
   options: Options = {},
 ): RefObject<T | null> {
   const ref = useRef<T | null>(null);
-  const { rootMargin = '0px 0px -8% 0px', threshold = 0.12, once = true } = options;
+  // threshold is a share of the ELEMENT, so a section taller than ~8 viewports
+  // could never reach 0.12 and stayed blank however far it scrolled past. 0
+  // fires as soon as any of it crosses the line; rootMargin keeps the reveal
+  // from starting at the very edge of the screen.
+  const { rootMargin = '0px 0px -10% 0px', threshold = 0, once = true } = options;
 
   useEffect(() => {
     const el = ref.current;

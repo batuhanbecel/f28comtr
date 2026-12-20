@@ -7,9 +7,11 @@ import type { Lang } from '@/lib/translations';
 interface AiPoweredHeroProps {
   lang: Lang;
   copy: AiPoweredPageCopy;
+  /** Cover of the first published work — the page opens on it. */
+  backdrop?: { src: string; alt: string } | null;
 }
 
-export function AiPoweredHero({ lang, copy }: AiPoweredHeroProps) {
+export function AiPoweredHero({ lang, copy, backdrop }: AiPoweredHeroProps) {
   const heroCopy = {
     label: copy.sectionLabel,
     title: copy.heading,
@@ -17,6 +19,6 @@ export function AiPoweredHero({ lang, copy }: AiPoweredHeroProps) {
   };
 
   return (
-    <EditorialPageHero page="aiPowered" lang={lang} heroCopy={heroCopy} />
+    <EditorialPageHero page="aiPowered" lang={lang} heroCopy={heroCopy} backdrop={backdrop} />
   );
 }

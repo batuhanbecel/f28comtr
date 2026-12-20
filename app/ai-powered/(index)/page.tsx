@@ -6,7 +6,8 @@ import { AiPoweredProcessStrip } from "../components/AiPoweredProcessStrip"
 import { Footer } from "@/components/Footer"
 import { HeroSnapBody } from "@/components/HeroSnapBody"
 import { ProductionSnapContainer } from "@/components/ProductionSnapContainer"
-import { getAiPoweredWorks, getPageCopy, type AiPoweredWork } from "@/lib/cms"
+import { getAiPoweredWorks, getClientLogos, getPageCopy, type AiPoweredWork } from "@/lib/cms"
+import { LogoWall } from "@/components/gallery/LogoWall"
 import { getServerLang } from "@/lib/serverLang"
 import { generatePageMetadata } from "@/lib/seo"
 
@@ -49,11 +50,20 @@ export default async function AiPoweredPage() {
   const lang = await getServerLang();
   const copy = await getPageCopy('aiPowered', lang);
   const worksPromise = getAiPoweredWorks()
+  // The hero cover and the client wall are needed above the fold, so they are
+  // awaited here; the gallery itself still streams in through Suspense.
+  const [heroWorks, clientLogos] = await Promise.all([worksPromise, getClientLogos()]);
+  const cover = heroWorks.find((w) => w.imageSrc);
+  const backdrop = cover
+    ? { src: cover.imageSrc, alt: cover.imageAlt || [cover.brand, cover.title].filter(Boolean).join(' — ') }
+    : null;
 
   return (
     <ProductionSnapContainer snapMode="heroSnap">
-      <AiPoweredHero lang={lang} copy={copy} />
+      <AiPoweredHero lang={lang} copy={copy} backdrop={backdrop} />
       <HeroSnapBody className="bg-th-bg text-th-fg min-h-screen">
+        {/* Brand proof within the first two screens, before any claim we make */}
+        <LogoWall logos={clientLogos} label={copy.sectionLabel} />
         {/* Work first, process explanation after */}
         <Suspense fallback={<GallerySkeleton />}>
           <GalleryBlock worksPromise={worksPromise} />
