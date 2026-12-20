@@ -1911,12 +1911,33 @@ body[data-lightbox-open] nav {
 .case-gallery__col {
   width: 100%;
 }
-/* Two up from the smallest phone: a set of squares reads as a spread instead
-   of a single-file ladder, and the page is half as long to scroll. */
-.case-gallery__pair {
+/* Two images in a row. From 768px the row is justified — one height, widths by
+   aspect — so a portrait beside a landscape never leaves a hole. On phones a
+   pair of like shapes stays two up, and a mixed pair stacks; then only the
+   first frame of the page sits above the info. */
+.case-gallery__row--pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
+}
+@media (max-width: 767px) {
+  .case-gallery__row--mixed {
+    display: contents;
+  }
+  .case-layout > .case-gallery > .case-gallery__row--mixed:first-child > :first-child {
+    order: -1;
+  }
+}
+@media (min-width: 768px) {
+  .case-gallery__row {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+  }
+  .case-gallery__row > .tile {
+    flex: var(--aspect) 1 0;
+    min-width: 0;
+  }
 }
 /* The opening frame is cropped to a landscape so a uniform set still opens on
    a wide image; the title block lands just under it on phones. */
@@ -3302,18 +3323,20 @@ body[data-menu-open] .site-header::before {
 .site-header.is-hidden {
   transform: translateY(-100%);
 }
-/* Work pages: one solid bar at a fixed height (see .case-layout) */
+/* Work pages: one fixed height (see .case-layout), solid at the top of the page;
+   once scrolled it frosts over the gallery like every other header. */
 body:has(.case-layout) .site-header {
   height: var(--case-header);
   padding-block: 0;
+}
+body:has(.case-layout) .site-header:not(.is-scrolled) {
   background: rgb(var(--c-bg));
   border-bottom-color: rgb(var(--c-fg) / 0.12);
-  backdrop-filter: none;
 }
 body:has(.case-layout) .site-header::before {
   content: none;
 }
-body[data-menu-open] .site-header {
+body[data-menu-open] .site-header.site-header {
   background: transparent;
   border-bottom-color: transparent;
   backdrop-filter: none;
