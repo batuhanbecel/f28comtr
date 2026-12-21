@@ -180,7 +180,7 @@ describe('runHealthChecks', () => {
     fetch.mockRejectedValue(new Error('network'));
     historyFetch.mockRejectedValue(new Error('network'));
     const checks = await runHealthChecks(fullEnv(), NOW);
-    expect(checks).toHaveLength(13);
+    expect(checks).toHaveLength(14);
     expect(checks.find((c) => c.id === 'env')?.status).toBe('ok');
     expect(checks.find((c) => c.id === 'sanity')?.status).toBe('error');
     expect(checks.find((c) => c.id === 'history')?.status).toBe('error');

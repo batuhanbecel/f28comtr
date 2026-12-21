@@ -237,6 +237,84 @@ export function evaluateCron(
   return { status: 'ok', summary: 'Günlük görev zamanında çalışıyor.', details };
 }
 
+export const INSTAGRAM_EXPIRY_WARN_DAYS = 10;
+
+export interface InstagramHealthAccount {
+  username?: string;
+  userId: string;
+  expiresAt?: string;
+  lastError?: string;
+}
+
+/** Instagram: connected accounts (refresh errors, expiry), video storage, failed or overdue posts. Pure. */
+export function evaluateInstagram(
+  accounts: InstagramHealthAccount[],
+  counts: { failed: number; overdue: number; videos: number },
+  blobConfigured: boolean,
+  now: Date,
+): CheckBody {
+  const links = [{ label: 'Instagram hesapları', href: '/admin/social/accounts' }];
+  if (!accounts.length) {
+    return {
+      status: 'warn',
+      summary: 'Bağlı Instagram hesabı yok; planlı paylaşımlar yayınlanmaz.',
+      fix: 'Instagram → Hesaplar sayfasından Meta uygulamasında aldığınız anahtarla hesap ekleyin.',
+      links,
+    };
+  }
+  const name = (a: InstagramHealthAccount) => (a.username ? `@${a.username}` : a.userId);
+  const daysLeft = (a: InstagramHealthAccount) => {
+    const t = a.expiresAt ? Date.parse(a.expiresAt) : NaN;
+    return Number.isFinite(t) ? Math.floor((t - now.getTime()) / DAY_MS) : null;
+  };
+  const details = accounts.map((a) => {
+    const d = daysLeft(a);
+    return `${name(a)}: ${a.lastError ? `hata — ${a.lastError}` : d === null ? 'süre bilinmiyor' : `anahtar ${Math.max(0, d)} gün geçerli`}`;
+  });
+  const broken = accounts.filter((a) => a.lastError || (daysLeft(a) ?? 1) <= 0);
+  if (broken.length) {
+    return {
+      status: 'error',
+      summary: `${broken.map(name).join(', ')} için anahtar geçersiz ya da süresi dolmuş.`,
+      fix: 'Meta uygulamasından yeni anahtar alıp Hesaplar sayfasında “Anahtarı yenile” deyin.',
+      details,
+      links,
+    };
+  }
+  const expiring = accounts.filter((a) => (daysLeft(a) ?? Infinity) <= INSTAGRAM_EXPIRY_WARN_DAYS);
+  if (expiring.length) {
+    return {
+      status: 'warn',
+      summary: `${expiring.map(name).join(', ')} anahtarının süresi ${INSTAGRAM_EXPIRY_WARN_DAYS} gün içinde doluyor.`,
+      fix: 'Günlük görev anahtarları kendisi yeniler; çalışmıyorsa Zamanlama (cron) satırını kontrol edin.',
+      details,
+      links,
+    };
+  }
+  if (counts.videos > 0 && !blobConfigured) {
+    return {
+      status: 'error',
+      summary: 'Videolu paylaşımlar var ama video deposu (Vercel Blob) bağlı değil.',
+      fix: 'Vercel → Storage → Blob ile bir depo oluşturup projeye bağlayın (BLOB_READ_WRITE_TOKEN otomatik eklenir).',
+      details,
+      links,
+    };
+  }
+  if (counts.failed || counts.overdue) {
+    return {
+      status: 'warn',
+      summary:
+        [counts.failed ? `${counts.failed} paylaşım başarısız` : '', counts.overdue ? `${counts.overdue} paylaşımın zamanı geçti` : '']
+          .filter(Boolean)
+          .join(', ') + '.',
+      fix: 'Instagram sayfasından hatayı okuyup tekrar deneyin.',
+      details,
+      links: [{ label: 'Instagram', href: '/admin/social' }],
+    };
+  }
+  return { status: 'ok', summary: `${accounts.length} Instagram hesabı bağlı.`, details };
+}
+
 export function parseQuota(raw: string | undefined): number {
   const n = Number(raw);
   return Number.isFinite(n) && n >= 1 ? Math.floor(n) : DEFAULT_DOC_QUOTA;
@@ -453,6 +531,25 @@ async function checkOverdueSchedules(now: Date): Promise<CheckBody> {
   };
 }
 
+async function checkInstagram(env: Env, now: Date): Promise<CheckBody> {
+  const before = new Date(now.getTime() - SCHEDULE_GRACE_MS).toISOString();
+  const r = await adminClient().fetch<{
+    accounts: InstagramHealthAccount[];
+    failed: number;
+    overdue: number;
+    videos: number;
+  }>(
+    `{
+      "accounts": *[_type == "adminInstagramAccount" && _id in path("admin.igaccount.*")]{userId, username, expiresAt, lastError},
+      "failed": count(*[_type == "adminSocialPost" && _id in path("admin.social.*") && status == "failed"]),
+      "overdue": count(*[_type == "adminSocialPost" && _id in path("admin.social.*") && status == "scheduled" && dateTime(runAt) < dateTime($before)]),
+      "videos": count(*[_type == "adminSocialPost" && _id in path("admin.social.*") && status in ["draft", "scheduled", "publishing"] && count(media[_type == "socialVideo"]) > 0])
+    }`,
+    { before },
+  );
+  return evaluateInstagram(r.accounts ?? [], r, Boolean(env.BLOB_READ_WRITE_TOKEN), now);
+}
+
 async function checkTrash(now: Date): Promise<CheckBody> {
   const until = new Date(now.getTime() + TRASH_WARN_DAYS * DAY_MS).toISOString();
   const r = await adminClient().fetch<{ soon: number; total: number }>(
@@ -485,6 +582,7 @@ export async function runHealthChecks(env: Env = process.env, now: Date = new Da
     runCheck(s('cron', 'settings', 'Zamanlama (cron)'), () => checkCron(env, now)),
     runCheck(s('sanity', 'connections', 'Sanity bağlantısı'), checkSanityToken),
     runCheck(s('history', 'connections', 'Sanity geçmiş servisi'), checkHistory),
+    runCheck(s('instagram', 'connections', 'Instagram bağlantısı'), () => checkInstagram(env, now)),
     runCheck(s('alt', 'content', 'Alt metni olmayan görseller'), checkMissingAlt),
     runCheck(s('en', 'content', 'Eksik İngilizce çeviriler'), checkMissingEn),
     runCheck(s('noimages', 'content', 'Görseli olmayan yayındaki işler'), checkNoImages),

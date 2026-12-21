@@ -58,7 +58,14 @@ export function assertDocId(id: unknown): string {
   return id;
 }
 
-export type PrivateIdPrefix = 'admin.user.' | 'admin.trash.' | 'admin.schedule.' | 'admin.msg.' | 'admin.snaps.';
+export type PrivateIdPrefix =
+  | 'admin.user.'
+  | 'admin.trash.'
+  | 'admin.schedule.'
+  | 'admin.msg.'
+  | 'admin.snaps.'
+  | 'admin.social.'
+  | 'admin.igaccount.';
 const PRIVATE_REST_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** Validate an admin-internal document id (`admin.trash.<uuid>` …) against its expected prefix. */

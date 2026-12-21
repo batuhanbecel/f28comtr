@@ -101,7 +101,15 @@ export type ActivityAction =
   | 'media_replace'
   | 'two_factor_enable'
   | 'two_factor_disable'
-  | 'two_factor_reset';
+  | 'two_factor_reset'
+  | 'social_schedule'
+  | 'social_publish'
+  | 'social_fail'
+  | 'social_manual'
+  | 'social_delete'
+  | 'social_account_add'
+  | 'social_account_token'
+  | 'social_account_remove';
 
 export interface ActivityEntry {
   _key: string;
@@ -154,6 +162,14 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   two_factor_enable: 'İki adımlı doğrulamayı açtı',
   two_factor_disable: 'İki adımlı doğrulamayı kapattı',
   two_factor_reset: 'İki adımlı doğrulamayı sıfırladı',
+  social_schedule: 'Instagram paylaşımı planladı',
+  social_publish: 'Instagram’da paylaştı',
+  social_fail: 'Instagram paylaşımı başarısız',
+  social_manual: 'Story elle paylaşılmayı bekliyor',
+  social_delete: 'Instagram paylaşımını sildi',
+  social_account_add: 'Instagram hesabı bağladı',
+  social_account_token: 'Instagram anahtarını yeniledi',
+  social_account_remove: 'Instagram hesabını kaldırdı',
 };
 
 export type ListStatus = 'all' | 'published' | 'draft' | 'scheduled' | 'trash';

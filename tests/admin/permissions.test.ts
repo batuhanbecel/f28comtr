@@ -21,6 +21,8 @@ const AUTHOR: Capability[] = [
   'media.edit',
   'revisions.view',
   'revisions.restore',
+  'social.view',
+  'social.edit',
 ];
 const EDITOR_ONLY: Capability[] = [
   'content.publish',
@@ -41,6 +43,7 @@ const EDITOR_ONLY: Capability[] = [
   'messages.manage',
   'preview.share',
   'media.replace',
+  'social.publish',
 ];
 const ADMIN_ONLY: Capability[] = [
   'trash.purge',
@@ -52,6 +55,7 @@ const ADMIN_ONLY: Capability[] = [
   'cache.purge',
   'backup.export',
   'messages.export',
+  'social.accounts',
 ];
 const OWNER_ONLY: Capability[] = ['backup.full'];
 
@@ -63,9 +67,9 @@ const EXPECTED: Record<AdminRole, Set<Capability>> = {
 };
 
 describe('capability matrix', () => {
-  it('covers all 35 capabilities exactly once', () => {
-    expect(ALL_CAPABILITIES).toHaveLength(35);
-    expect(new Set(ALL_CAPABILITIES).size).toBe(35);
+  it('covers all 39 capabilities exactly once', () => {
+    expect(ALL_CAPABILITIES).toHaveLength(39);
+    expect(new Set(ALL_CAPABILITIES).size).toBe(39);
     expect(new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY, ...OWNER_ONLY])).toEqual(new Set(ALL_CAPABILITIES));
   });
 

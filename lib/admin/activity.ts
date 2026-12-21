@@ -48,6 +48,8 @@ const DESTRUCTIVE_ACTIONS: ReadonlySet<ActivityAction> = new Set<ActivityAction>
   'revision_restore',
   'media_delete',
   'message_delete',
+  'social_delete',
+  'social_account_remove',
 ]);
 
 /**
