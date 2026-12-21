@@ -36,7 +36,7 @@ but the server check is the one that counts.
 
 Admin-internal documents use ids with a dot under `admin.` (`admin.user.*`, `admin.rl.*`, `admin.log.*`,
 `admin.trash.*`, `admin.snaps.*`, `admin.schedule.*`, `admin.msg.*`, `admin.cron`, `admin.lock.*`, `admin.review.*`,
-`admin.share.*`, `admin.owner2fa`). `admin.rl.*` also holds the reset-request guards (`admin.rl.pr-*` / `admin.rl.pe-*`)
+`admin.share.*`, `admin.owner2fa`, `admin.social.*`, `admin.igaccount.*`). `admin.rl.*` also holds the reset-request guards (`admin.rl.pr-*` / `admin.rl.pe-*`)
 and the owner code cap (`admin.rl.owner-2fa`), all purged by `purgeLoginGuards`. Dotted ids are invisible to the
 anonymous CDN but readable by any token — never add these types to the Studio schema or the revalidate webhook, and
 keep `!(_id in path("admin.**"))` in content queries that use `references()`.

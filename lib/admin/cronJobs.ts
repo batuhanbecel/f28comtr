@@ -9,6 +9,9 @@ import { purgeStaleReviews } from './review';
 import { purgeLoginGuards } from './loginGuard';
 import { purgeTrashedMessages } from './messages';
 import { runDueSchedules } from './schedule';
+import { runDueSocial } from './social';
+import { refreshDueTokens } from './socialAccounts';
+import { purgeOrphanVideos } from './socialBlob';
 import { purgeShareLinks } from './share';
 import { purgeExpiredTrash } from './trashCore';
 
@@ -42,6 +45,24 @@ export async function runAllJobs(now: Date): Promise<Record<string, number | str
         result.schedulesFailed = r.failed;
       },
     ],
+    [
+      'social',
+      async () => {
+        const r = await runDueSocial(now);
+        result.social = r.published;
+        result.socialFailed = r.failed;
+        result.socialManual = r.manual;
+      },
+    ],
+    [
+      'instagramTokens',
+      async () => {
+        const r = await refreshDueTokens(now);
+        result.instagramTokens = r.refreshed;
+        result.instagramTokensFailed = r.failed;
+      },
+    ],
+    ['instagramVideos', async () => void (result.instagramVideos = await purgeOrphanVideos(now))],
     ['trash', async () => void (result.trash = await purgeExpiredTrash(now))],
     ['activity', async () => void (result.activity = await pruneActivity(now))],
     ['guards', async () => void (result.guards = await purgeLoginGuards(now))],
@@ -79,6 +100,11 @@ async function sweep(): Promise<void> {
     await runDueSchedules(now);
   } catch (err) {
     console.error('[admin/cron] sweep failed', err instanceof Error ? err.message : 'unknown');
+  }
+  try {
+    await runDueSocial(now);
+  } catch (err) {
+    console.error('[admin/cron] social sweep failed', err instanceof Error ? err.message : 'unknown');
   }
   try {
     await writeCronState({ lastSweepAt: now.toISOString() });

@@ -112,6 +112,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     index: '14',
+    label: 'Instagram',
+    href: '/admin/social',
+    hint: 'Gönderi, carousel ve story planla ve paylaş',
+    cap: 'social.view',
+    group: 'Araçlar',
+  },
+  {
+    index: '15',
     label: 'Çöp Kutusu',
     href: '/admin/trash',
     hint: 'Silinen içerikler — 30 gün geri yüklenebilir',
@@ -119,7 +127,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Araçlar',
   },
   {
-    index: '15',
+    index: '16',
     label: 'Etkinlik',
     href: '/admin/activity',
     hint: 'Kim, ne zaman, ne yaptı',
@@ -127,7 +135,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Yönetim',
   },
   {
-    index: '16',
+    index: '17',
     label: 'Kullanıcılar',
     href: '/admin/users',
     hint: 'Panel kullanıcıları ve rolleri',
@@ -135,7 +143,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Yönetim',
   },
   {
-    index: '17',
+    index: '18',
     label: 'Site Sağlığı',
     href: '/admin/health',
     hint: 'Ayarlar, eksik çeviriler, yedek, önbelleği yenile',

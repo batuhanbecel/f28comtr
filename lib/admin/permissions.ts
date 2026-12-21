@@ -57,7 +57,11 @@ export type Capability =
   | 'cache.purge'
   | 'backup.export'
   | 'messages.export'
-  | 'backup.full';
+  | 'backup.full'
+  | 'social.view'
+  | 'social.edit'
+  | 'social.publish'
+  | 'social.accounts';
 
 /** Every role (author and up). `revisions.restore` writes the draft only. */
 const AUTHOR_CAPS: readonly Capability[] = [
@@ -68,6 +72,8 @@ const AUTHOR_CAPS: readonly Capability[] = [
   'media.edit',
   'revisions.view',
   'revisions.restore',
+  'social.view',
+  'social.edit',
 ];
 
 /** Editor and up. */
@@ -91,6 +97,7 @@ const EDITOR_CAPS: readonly Capability[] = [
   'messages.manage',
   'preview.share',
   'media.replace',
+  'social.publish',
 ];
 
 /** Admin and owner. */
@@ -105,6 +112,7 @@ const ADMIN_CAPS: readonly Capability[] = [
   'cache.purge',
   'backup.export',
   'messages.export',
+  'social.accounts',
 ];
 
 /** Owner only: `backup.full` includes the private `admin.*` documents (password hashes, logs). */
