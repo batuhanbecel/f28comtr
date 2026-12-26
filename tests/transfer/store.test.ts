@@ -7,10 +7,11 @@ const drive = vi.hoisted(() => ({
   createTransferFolder: vi.fn(async () => 'folder1'),
   listTransferFiles: vi.fn(),
   openUpload: vi.fn(async () => 'https://upload'),
+  restoreFolder: vi.fn(async () => true),
   shareFolder: vi.fn(async () => 'perm1'),
   uploadState: vi.fn(),
 }));
-const db = vi.hoisted(() => ({ fetch: vi.fn(), create: vi.fn(), delete: vi.fn(), set: vi.fn() }));
+const db = vi.hoisted(() => ({ fetch: vi.fn(), create: vi.fn(), delete: vi.fn(), set: vi.fn(), unset: vi.fn() }));
 
 vi.mock('@/lib/transfer/drive', () => drive);
 vi.mock('@/lib/admin/activity', () => ({ logActivity: vi.fn() }));
@@ -19,7 +20,12 @@ vi.mock('@/lib/admin/client', () => ({
     fetch: db.fetch,
     create: db.create,
     delete: db.delete,
-    patch: (id: string) => ({ set: (v: unknown) => ({ commit: async () => db.set(id, v) }) }),
+    patch: (id: string) => ({
+      set: (v: unknown) => ({
+        commit: async () => db.set(id, v),
+        unset: (keys: string[]) => ({ commit: async () => (db.set(id, v), db.unset(keys)) }),
+      }),
+    }),
   }),
 }));
 
@@ -33,6 +39,7 @@ import {
   startUpload,
   transferToken,
   unlockValue,
+  updateTransfer,
   type TransferDoc,
 } from '@/lib/transfer/store';
 
@@ -129,15 +136,45 @@ describe('receiving', () => {
   });
 });
 
+describe('changing a sent transfer', () => {
+  it('keeps a transfer without a last day open', async () => {
+    db.fetch.mockResolvedValue(doc({ status: 'ready' }));
+    await updateTransfer(ID, { days: 0 }, sender, NOW);
+    const { expiresAt } = db.set.mock.calls[0][1] as { expiresAt: string };
+    db.fetch.mockResolvedValue(doc({ status: 'ready', expiresAt }));
+    expect(await resolveTransfer(transferToken(ID), new Date('2090-01-01'))).not.toBeNull();
+    expect(drive.restoreFolder).not.toHaveBeenCalled();
+  });
+
+  it('a new last day reopens an expired transfer, unless Google already deleted it', async () => {
+    db.fetch.mockResolvedValue(doc({ status: 'closed' }));
+    await updateTransfer(ID, { days: 7 }, sender, NOW);
+    expect(db.set).toHaveBeenCalledWith(ID, expect.objectContaining({ status: 'ready', permissionId: 'perm1' }));
+    drive.restoreFolder.mockResolvedValueOnce(false);
+    await expect(updateTransfer(ID, { days: 7 }, sender, NOW)).rejects.toThrow('kalıcı');
+  });
+
+  it('an empty password removes it, and only the sender or a manager may change anything', async () => {
+    db.fetch.mockResolvedValue(doc({ status: 'ready', passwordHash: 'h' }));
+    await updateTransfer(ID, { password: '' }, sender, NOW);
+    expect(db.unset).toHaveBeenCalledWith(['passwordHash']);
+    await expect(updateTransfer(ID, { title: 'x' }, other, NOW)).rejects.toThrow('bulunamadı');
+  });
+});
+
 describe('purgeTransfers', () => {
   it('keeps the record of a folder it could not close, and still cleans the rest', async () => {
     db.fetch.mockResolvedValue([
-      { _id: 'a', folderId: 'fa', permissionId: 'p' },
-      { _id: 'b', folderId: 'fb' },
+      { _id: 'a', status: 'ready', folderId: 'fa', permissionId: 'p' },
+      { _id: 'b', status: 'uploading', folderId: 'fb' },
+      { _id: 'c', status: 'ready', folderId: 'fc', permissionId: 'p' },
+      { _id: 'd', status: 'closed', folderId: 'fd' },
     ]);
     drive.closeFolder.mockRejectedValueOnce(new Error('google down'));
     await expect(purgeTransfers(NOW)).rejects.toThrow('google down');
-    expect(db.delete.mock.calls).toEqual([['b']]);
+    expect(db.delete.mock.calls).toEqual([['b'], ['d']]);
+    // Expired ones are only closed: the sender can still bring them back.
+    expect(db.set.mock.calls).toEqual([['c', { status: 'closed', closedAt: NOW.toISOString() }]]);
   });
 });
 

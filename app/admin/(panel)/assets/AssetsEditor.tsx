@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 
 import { assetUrl } from '@/lib/admin/image';
-import { SITE_ASSETS_FIELDS } from '@/lib/admin/pageFields';
+import { SITE_ASSETS_FIELDS, TRANSFER_IMAGES_FIELD } from '@/lib/admin/pageFields';
 import type { AdminImage, DocStatus } from '@/lib/admin/types';
 
 import { EditorLayout, EditorSection } from '../../_ui/EditorLayout';
@@ -81,13 +81,23 @@ export function AssetsEditor({
           onChange={(next) => editor.setField('landingImages', next)}
         />
       </EditorSection>
+      <EditorSection index="02" title={TRANSFER_IMAGES_FIELD.title}>
+        <ImageGrid
+          label={TRANSFER_IMAGES_FIELD.title}
+          hint={TRANSFER_IMAGES_FIELD.description}
+          value={asImages(editor.values.transferImages)}
+          onChange={(next) => editor.setField('transferImages', next)}
+          max={TRANSFER_IMAGES_FIELD.max}
+          withAlt={TRANSFER_IMAGES_FIELD.withAlt}
+        />
+      </EditorSection>
       {LOGO_FIELDS.map((f, i) => {
         const value = asImages(logos[f.name]);
         const brandNames = NAMED.has(f.name)
           ? value.map((img) => names[img.asset._ref]).filter((n): n is string => Boolean(n))
           : [];
         return (
-          <EditorSection key={f.name} index={String(i + 2).padStart(2, '0')} title={f.title}>
+          <EditorSection key={f.name} index={String(i + 3).padStart(2, '0')} title={f.title}>
             <ImageGrid label={f.title} hint={f.description} value={value} onChange={(next) => setLogos(f.name, next)} />
             {brandNames.length ? (
               <p className="a-hint">

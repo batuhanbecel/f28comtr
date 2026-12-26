@@ -17,6 +17,29 @@ export const siteAssets = defineType({
       options: { layout: 'grid' },
     }),
     defineField({
+      name: 'transferImages',
+      title: 'Transfer Arka Planı',
+      description:
+        'transfer.f28.com.tr sayfasının arkasında sırayla dönen fotoğraflar, en fazla 10. Boşsa Seçili İşler gösterilir.',
+      type: 'array',
+      of: [
+        {
+          type: 'image',
+          options: { hotspot: true },
+          fields: [
+            defineField({
+              name: 'alt',
+              title: 'Alt metin / imza',
+              description: 'Sayfanın sağ altında görünür, ör. "Sanatçı · Marka".',
+              type: 'string',
+            }),
+          ],
+        },
+      ],
+      options: { layout: 'grid' },
+      validation: (rule) => rule.max(10),
+    }),
+    defineField({
       name: 'logos',
       title: 'Logolar',
       type: 'object',

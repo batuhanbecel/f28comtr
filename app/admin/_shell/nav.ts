@@ -81,7 +81,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     index: '10',
     label: 'Site Görselleri',
     href: '/admin/assets',
-    hint: 'Logolar, kapaklar, site geneli görseller',
+    hint: 'Logolar, kapaklar, transfer arka planı',
     cap: 'assets.edit',
     group: 'Site',
   },

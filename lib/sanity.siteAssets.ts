@@ -46,3 +46,29 @@ export async function getLogosFromSanity(category: LogoCategory): Promise<string
   );
   return Promise.all(assets.map((a) => trimLogoUrl(a.url, a.name)));
 }
+
+export interface TransferImage {
+  src: string;
+  /** Shown as the credit too. */
+  alt: string;
+  /** CSS object-position from the hotspot, when one is set. */
+  position?: string;
+}
+
+/** Photographs behind the transfer pages, in the order set in /admin/assets. */
+export async function getTransferImagesFromSanity(): Promise<TransferImage[]> {
+  const rows = await sanityFetch<({ src: string | null; alt: string | null; x: number | null; y: number | null } | null)[] | null>(
+    `*[_id == "siteAssets"][0].transferImages[0...10]{ "src": asset->url, alt, "x": hotspot.x, "y": hotspot.y }`,
+  );
+  return (rows ?? []).flatMap((r) =>
+    r?.src
+      ? [
+          {
+            src: r.src,
+            alt: r.alt ?? '',
+            position: typeof r.x === 'number' && typeof r.y === 'number' ? `${Math.round(r.x * 100)}% ${Math.round(r.y * 100)}%` : undefined,
+          },
+        ]
+      : [],
+  );
+}

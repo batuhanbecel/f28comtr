@@ -1,15 +1,18 @@
 import type { Metadata } from 'next';
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 
 import { logoutAction } from '@/app/admin/_lib/actions';
 import { EditorialButton } from '@/components/EditorialButton';
 import { getAdminUser } from '@/lib/admin/auth';
 import { can } from '@/lib/admin/permissions';
-import { isDriveConfigured } from '@/lib/transfer/drive';
+import { isDriveConfigured, storageUsage } from '@/lib/transfer/drive';
+import { getSiteUrl } from '@/lib/siteUrl';
 import { listTransfers } from '@/lib/transfer/store';
 
+import { Rail } from './Rail';
 import { SendPanel } from './SendPanel';
 import { TransferShell } from './TransferShell';
+import { TransfersPanel } from './TransfersPanel';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = {
@@ -50,10 +53,14 @@ export default async function TransferPage() {
     );
   }
 
-  const bar = (
+  const rail = (
+    <Rail home={getSiteUrl()} showPanel={can(user.role, 'content.edit')} folded={(await cookies()).get('f28_tx_rail')?.value === 'folded'} />
+  );
+  // On phones the rail is hidden, so the way out sits here.
+  const account = (
     <>
-      <span className="tx__user">{user.name}</span>
-      <form action={logoutAction}>
+      <span className="tx-chip tx__user">{user.name}</span>
+      <form action={logoutAction} className="tx__logout">
         <button type="submit" className="tx__tool">
           Çıkış
         </button>
@@ -63,7 +70,7 @@ export default async function TransferPage() {
 
   if (user.mustChangePassword) {
     return (
-      <TransferShell lang="tr" bar={bar}>
+      <TransferShell lang="tr" rail={rail} bar={account}>
         <Notice
           title="Önce şifrenizi değiştirin"
           action={
@@ -80,7 +87,7 @@ export default async function TransferPage() {
 
   if (!isDriveConfigured()) {
     return (
-      <TransferShell lang="tr" bar={bar}>
+      <TransferShell lang="tr" rail={rail} bar={account}>
         <Notice title="Google Drive bağlı değil">
           <p>Transfer sayfası hazır, ama dosyaların gideceği Drive hesabı henüz bağlanmadı.</p>
           <p>Bağlantı kurulunca bu sayfa kendiliğinden açılır.</p>
@@ -89,15 +96,27 @@ export default async function TransferPage() {
     );
   }
 
-  const transfers = await listTransfers(user, `${(await headers()).get('x-forwarded-proto') ?? 'http'}://${(await headers()).get('host')}`).catch(
-    (err) => {
-      console.error('[transfer] list failed', err instanceof Error ? err.message : 'unknown');
-      return null;
-    },
-  );
+  const head = await headers();
+  const failed = (what: string) => (err: unknown) => {
+    console.error(`[transfer] ${what} failed`, err instanceof Error ? err.message : 'unknown');
+    return null;
+  };
+  const [transfers, usage] = await Promise.all([
+    listTransfers(user, `${head.get('x-forwarded-proto') ?? 'http'}://${head.get('host')}`).catch(failed('list')),
+    storageUsage().catch(failed('usage')),
+  ]);
   return (
-    <TransferShell lang="tr" bar={bar}>
-      <SendPanel transfers={transfers} showSender={can(user.role, 'transfer.manage')} />
+    <TransferShell
+      lang="tr"
+      rail={rail}
+      bar={
+        <>
+          <TransfersPanel transfers={transfers} showSender={can(user.role, 'transfer.manage')} usage={usage} />
+          {account}
+        </>
+      }
+    >
+      <SendPanel />
     </TransferShell>
   );
 }

@@ -9,7 +9,7 @@ import { hashPassword, verifyPassword } from '@/lib/admin/password';
 import { can } from '@/lib/admin/permissions';
 import { getAdminConfig } from '@/lib/admin/session';
 
-import { closeFolder, createTransferFolder, listTransferFiles, openUpload, shareFolder, uploadState, type UploadState } from './drive';
+import { closeFolder, createTransferFolder, listTransferFiles, openUpload, restoreFolder, shareFolder, uploadState, type UploadState } from './drive';
 import {
   isFileKey,
   isTransferId,
@@ -17,8 +17,10 @@ import {
   TRANSFER_ABANDONED_DAYS,
   TRANSFER_DOC_TYPE,
   TRANSFER_ID_PREFIX,
+  TRANSFER_RECOVER_DAYS,
   transferExpiry,
   transferLink,
+  type TransferChange,
   type TransferFile,
   type TransferInput,
   type TransferSummary,
@@ -29,7 +31,8 @@ type Actor = Pick<AdminUser, 'id' | 'name' | 'role'>;
 export interface TransferDoc {
   _id: string;
   _type: typeof TRANSFER_DOC_TYPE;
-  status: 'uploading' | 'ready';
+  /** `closed`: past its last day, the folder is in Drive's trash and can be reopened for a while. */
+  status: 'uploading' | 'ready' | 'closed';
   title: string;
   message: string;
   files: TransferFile[];
@@ -44,6 +47,8 @@ export interface TransferDoc {
   createdAt: string;
   expiresAt: string;
   downloads: number;
+  previews?: number;
+  closedAt?: string;
 }
 
 function sign(input: string): Buffer {
@@ -154,18 +159,41 @@ async function remove(doc: Pick<TransferDoc, '_id' | 'folderId' | 'permissionId'
 export async function deleteTransfer(id: unknown, actor: Actor): Promise<void> {
   const doc = await loadOwn(id, actor);
   await remove(doc);
-  if (doc.status === 'ready') logActivity(actor, { action: 'transfer_delete', label: doc.title });
+  if (doc.status !== 'uploading') logActivity(actor, { action: 'transfer_delete', label: doc.title });
 }
 
-/** The sender's live transfers, newest first; managers see everyone's. */
+/** Title, last day or password of a sent transfer. A new last day also reopens an expired one. */
+export async function updateTransfer(id: unknown, change: TransferChange, actor: Actor, now = new Date()): Promise<void> {
+  const doc = await loadOwn(id, actor);
+  if (doc.status === 'uploading') throw new Error('Transfer henüz tamamlanmadı.');
+  const set: Partial<TransferDoc> = {};
+  const unset: string[] = [];
+  if (change.title !== undefined) set.title = change.title;
+  if (change.password) set.passwordHash = await hashPassword(change.password);
+  else if (change.password === '') unset.push('passwordHash');
+  if (change.days !== undefined) {
+    set.days = change.days;
+    set.expiresAt = transferExpiry(now, change.days);
+    if (doc.status === 'closed') {
+      if (!(await restoreFolder(doc.folderId))) throw new Error('Google bu dosyaları kalıcı olarak silmiş. Yeniden yüklemeniz gerekiyor.');
+      set.permissionId = await shareFolder(doc.folderId);
+      set.status = 'ready';
+      unset.push('closedAt');
+    }
+  }
+  await adminClient().patch(doc._id).set(set).unset(unset).commit();
+  logActivity(actor, { action: 'transfer_update', label: set.title ?? doc.title });
+}
+
+/** The sender's transfers, newest first, with the expired ones that can still be reopened; managers see everyone's. */
 export async function listTransfers(actor: Actor, origin: string | null, now = new Date()): Promise<TransferSummary[]> {
   assertSender(actor);
-  const rows = await adminClient().fetch<(Omit<TransferDoc, 'files' | 'passwordHash'> & { fileCount: number; hasPassword: boolean })[]>(
-    `*[_type == $type && status == "ready" && expiresAt > $now && ($all || createdBy.id == $me)] | order(createdAt desc)[0...100]{
-      _id, title, totalSize, downloads, createdAt, expiresAt, createdBy, tokenHash,
-      "fileCount": count(files), "hasPassword": defined(passwordHash)
+  const rows = await adminClient().fetch<(Omit<TransferDoc, 'passwordHash'> & { hasPassword: boolean })[]>(
+    `*[_type == $type && status in ["ready", "closed"] && ($all || createdBy.id == $me)] | order(createdAt desc)[0...300]{
+      _id, status, title, message, recipients, totalSize, downloads, previews, createdAt, expiresAt, createdBy, tokenHash,
+      files[]{_key, name, size, mime}, "hasPassword": defined(passwordHash)
     }`,
-    { type: TRANSFER_DOC_TYPE, now: now.toISOString(), me: actor.id, all: can(actor.role, 'transfer.manage') },
+    { type: TRANSFER_DOC_TYPE, me: actor.id, all: can(actor.role, 'transfer.manage') },
   );
   return (rows ?? []).map((r) => {
     const token = transferToken(r._id);
@@ -174,9 +202,13 @@ export async function listTransfers(actor: Actor, origin: string | null, now = n
       title: r.title,
       // A changed ADMIN_SESSION_SECRET derives another token; the old link still works but can't be shown.
       link: hashToken(token) === r.tokenHash ? transferLink(token, origin) : null,
-      fileCount: r.fileCount,
+      message: r.message ?? '',
+      recipients: r.recipients ?? [],
+      files: r.files,
       totalSize: r.totalSize,
       downloads: r.downloads ?? 0,
+      previews: r.previews ?? 0,
+      expired: r.status === 'closed' || Date.parse(r.expiresAt) <= now.getTime(),
       hasPassword: r.hasPassword,
       createdAt: r.createdAt,
       expiresAt: r.expiresAt,
@@ -196,8 +228,13 @@ export async function resolveTransfer(token: unknown, now = new Date()): Promise
   return Date.parse(doc.expiresAt) > now.getTime() ? doc : null;
 }
 
-export async function countDownload(id: string): Promise<void> {
-  await adminClient().patch(id).setIfMissing({ downloads: 0 }).inc({ downloads: 1 }).commit({ visibility: 'async' });
+export async function countUse(id: string, field: 'downloads' | 'previews'): Promise<void> {
+  await adminClient().patch(id).setIfMissing({ [field]: 0 }).inc({ [field]: 1 }).commit({ visibility: 'async' });
+}
+
+/** The team member who sent it, or a manager: needs no password and is not counted. */
+export function isTransferTeam(doc: Pick<TransferDoc, 'createdBy'>, user: Pick<AdminUser, 'id' | 'role'> | null): boolean {
+  return Boolean(user && can(user.role, 'transfer.send') && (doc.createdBy.id === user.id || can(user.role, 'transfer.manage')));
 }
 
 /* ── password ─────────────────────────────────────────────────────────── */
@@ -223,13 +260,17 @@ export async function checkTransferPassword(doc: TransferDoc, password: string):
 
 /* ── cron ─────────────────────────────────────────────────────────────── */
 
-/** Expired transfers and uploads that never finished. A failure leaves the record for the next run. */
+/**
+ * Closes expired transfers (they stay listed while Google's trash can give them back), then drops
+ * old closed ones and uploads that never finished. A failure leaves the record for the next run.
+ */
 export async function purgeTransfers(now = new Date()): Promise<number> {
-  const rows = await adminClient().fetch<Pick<TransferDoc, '_id' | 'folderId' | 'permissionId'>[] | null>(
-    `*[_type == $type && ((status == "ready" && expiresAt <= $now) || (status == "uploading" && createdAt <= $abandoned))][0...50]{_id, folderId, permissionId}`,
+  const rows = await adminClient().fetch<Pick<TransferDoc, '_id' | 'status' | 'folderId' | 'permissionId'>[] | null>(
+    `*[_type == $type && ((status == "ready" && expiresAt <= $now) || (status == "closed" && closedAt <= $gone) || (status == "uploading" && createdAt <= $abandoned))][0...50]{_id, status, folderId, permissionId}`,
     {
       type: TRANSFER_DOC_TYPE,
       now: now.toISOString(),
+      gone: new Date(now.getTime() - TRANSFER_RECOVER_DAYS * 86_400_000).toISOString(),
       abandoned: new Date(now.getTime() - TRANSFER_ABANDONED_DAYS * 86_400_000).toISOString(),
     },
   );
@@ -237,7 +278,12 @@ export async function purgeTransfers(now = new Date()): Promise<number> {
   let failure: unknown;
   for (const row of rows ?? []) {
     try {
-      await remove(row);
+      if (row.status === 'ready') {
+        await closeFolder(row.folderId, row.permissionId);
+        await adminClient().patch(row._id).set({ status: 'closed', closedAt: now.toISOString() }).commit();
+      } else {
+        await remove(row);
+      }
       done += 1;
     } catch (err) {
       failure = err;

@@ -2,11 +2,12 @@ import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 
 import { getServerLang } from '@/lib/serverLang';
-import { formatBytes } from '@/lib/transfer/shared';
+import { formatBytes, isForever } from '@/lib/transfer/shared';
 import { isUnlocked, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
 
 import { TransferShell } from '../TransferShell';
 import { DownloadAll } from './DownloadAll';
+import { DownloadPreview } from './DownloadPreview';
 import { UnlockForm } from './UnlockForm';
 
 export const dynamic = 'force-dynamic';
@@ -113,6 +114,12 @@ export default async function TransferDownloadPage({ params }: { params: Promise
             <p className="tx-kicker">{t.from(doc.createdBy.name)}</p>
             <h1 className="heading-lg tx-title">{doc.title}</h1>
           </div>
+          <DownloadPreview
+            token={token}
+            title={doc.title}
+            lang={lang}
+            files={doc.files.map(({ _key, name, size, mime }) => ({ _key, name, size, mime }))}
+          />
           {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
           <div>
             <p className="tx-sum">
@@ -142,7 +149,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
             folder={`${base}/folder`}
             copy={{ all: t.all, one: t.one, drive: t.drive, started: t.started }}
           />
-          <p className="tx-hint">{t.until(until)}</p>
+          {isForever(doc.expiresAt) ? null : <p className="tx-hint">{t.until(until)}</p>}
         </div>
       </div>
     </TransferShell>

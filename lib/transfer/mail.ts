@@ -2,7 +2,7 @@ import 'server-only';
 
 import { escapeHtml, sendMail } from '@/lib/contactMail';
 
-import { formatBytes } from './shared';
+import { formatBytes, isForever } from './shared';
 import type { TransferDoc } from './store';
 
 const date = (iso: string, locale: string) =>
@@ -17,7 +17,7 @@ export async function mailTransfer(doc: TransferDoc, link: string): Promise<stri
     summary,
     ...(doc.message ? [doc.message] : []),
     `İndir / Download: ${link}`,
-    `Son gün / Available until: ${date(doc.expiresAt, 'tr-TR')} / ${date(doc.expiresAt, 'en-GB')}`,
+    ...(isForever(doc.expiresAt) ? [] : [`Son gün / Available until: ${date(doc.expiresAt, 'tr-TR')} / ${date(doc.expiresAt, 'en-GB')}`]),
     ...(doc.passwordHash ? ['Dosyalar şifreli; şifreyi gönderenden isteyin. / Password protected; ask the sender for it.'] : []),
   ];
   const html = lines

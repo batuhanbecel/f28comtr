@@ -6,7 +6,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { EditorialButton } from '@/components/EditorialButton';
 import { fromDrop, fromFileList, mergeFiles, type PickedFile } from '@/lib/transfer/dropped';
 import {
+  expiryOptionLabel,
   formatBytes,
+  isForever,
   parseRecipients,
   sanitizeTransferInput,
   TRANSFER_DEFAULT_DAYS,
@@ -14,13 +16,12 @@ import {
   TRANSFER_MESSAGE_MAX,
   TRANSFER_PASSWORD_MAX,
   TRANSFER_TITLE_MAX,
-  type TransferSummary,
 } from '@/lib/transfer/shared';
 import { runPool, uploadFile } from '@/lib/transfer/upload';
 
 import { checkUploadAction, createTransferAction, deleteTransferAction, finishTransferAction, startUploadAction } from './actions';
 import { CopyLink } from './CopyLink';
-import { SentList } from './SentList';
+import { Select } from './Select';
 
 const PARALLEL = 3;
 
@@ -57,9 +58,10 @@ function remaining(job: Job, sent: number, total: number): string {
   return minutes < 60 ? `yaklaşık ${minutes} dk kaldı` : `yaklaşık ${Math.floor(minutes / 60)} sa ${minutes % 60} dk kaldı`;
 }
 
-export function SendPanel({ transfers, showSender }: { transfers: TransferSummary[] | null; showSender: boolean }) {
+export function SendPanel() {
   const router = useRouter();
-  const [tab, setTab] = useState<'new' | 'sent'>('new');
+  const [mode, setMode] = useState<'link' | 'mail'>('link');
+  const [options, setOptions] = useState(false);
   const [phase, setPhase] = useState<Phase>({ kind: 'form' });
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [title, setTitle] = useState('');
@@ -78,6 +80,7 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
   const job = useRef<Job | null>(null);
   const abort = useRef<AbortController | null>(null);
 
+  const to = mode === 'mail' ? parseRecipients(recipients) : [];
   const total = files.reduce((n, f) => n + f.file.size, 0);
   const editing = phase.kind === 'form' && !starting;
 
@@ -86,7 +89,6 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
     const empty = picked.length - usable.length;
     setFiles((current) => mergeFiles(current, usable));
     setError(empty > 0 ? `${empty} boş dosya eklenmedi.` : '');
-    setTab('new');
   }
 
   // Files can be dropped anywhere on the page, not only on the panel.
@@ -164,7 +166,7 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
       const result = unwrap(await finishTransferAction(current.id));
       if (signal.aborted) return;
       job.current = null;
-      setPhase({ kind: 'done', ...result, mailed: parseRecipients(recipients).length - result.mailFailed.length });
+      setPhase({ kind: 'done', ...result, mailed: to.length - result.mailFailed.length });
       router.refresh();
     } catch (err) {
       if (signal.aborted) return;
@@ -181,9 +183,13 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
       message,
       days,
       password,
-      recipients: parseRecipients(recipients),
+      recipients: to,
       files: files.map(({ file, name }) => ({ name, size: file.size, mime: file.type })),
     };
+    if (mode === 'mail' && to.length === 0) {
+      setError('Alıcı e-postasını yazın ya da seçeneklerden “Bağlantı oluştur”u seçin.');
+      return;
+    }
     const checked = sanitizeTransferInput(raw);
     if (typeof checked === 'string') {
       setError(checked);
@@ -269,7 +275,8 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
         </h1>
         <div className="tx-text">
           <p>
-            {files.length} dosya, {formatBytes(total)}. Bağlantı {day(phase.expiresAt)} gününe kadar açık.
+            {files.length} dosya, {formatBytes(total)}.{' '}
+            {isForever(phase.expiresAt) ? 'Bağlantı siz silene kadar açık.' : `Bağlantı ${day(phase.expiresAt)} gününe kadar açık.`}
           </p>
           {phase.mailed > 0 ? <p>{phase.mailed} alıcıya e-posta gönderildi.</p> : null}
         </div>
@@ -287,80 +294,66 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
   }
 
   return (
-    <>
-      <div className="tx-tabs" role="group" aria-label="Görünüm">
-        <button type="button" aria-pressed={tab === 'new'} onClick={() => setTab('new')}>
-          Yeni transfer
-        </button>
-        <button type="button" aria-pressed={tab === 'sent'} onClick={() => setTab('sent')}>
-          Gönderilenler {transfers?.length ? <span className="tx-count">{transfers.length}</span> : null}
-        </button>
-      </div>
+    <form className="tx-card" onSubmit={submit} noValidate>
+      <div className="tx-card__main">
+        <div className="tx-scroll">
+          <h1 className="sr-only">Dosya gönder</h1>
+          <input
+            ref={fileInput}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              add(fromFileList(e.target.files));
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={folderInput}
+            type="file"
+            hidden
+            {...{ webkitdirectory: '' }}
+            onChange={(e) => {
+              add(fromFileList(e.target.files));
+              e.target.value = '';
+            }}
+          />
+          <div className="tx-drop" data-dragging={dragging || undefined}>
+            <button type="button" onClick={() => fileInput.current?.click()}>
+              <span className="tx-plus" aria-hidden="true" />
+              {dragging ? 'Bırakın' : 'Dosya ekle'}
+            </button>
+            <button type="button" onClick={() => folderInput.current?.click()}>
+              <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+                <path d="M2 19V3h7.5l2.5 3H24v13zM13 9.5v6M10 12.5h6" />
+              </svg>
+              {dragging ? 'Ekleyelim' : 'Klasör ekle'}
+            </button>
+          </div>
 
-      {tab === 'sent' ? (
-        <SentList transfers={transfers} showSender={showSender} />
-      ) : (
-        <form className="tx-form" onSubmit={submit} noValidate>
-          <div className="tx-scroll">
-            <h1 className="sr-only">Dosya gönder</h1>
-            <input
-              ref={fileInput}
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                add(fromFileList(e.target.files));
-                e.target.value = '';
-              }}
-            />
-            <input
-              ref={folderInput}
-              type="file"
-              hidden
-              {...{ webkitdirectory: '' }}
-              onChange={(e) => {
-                add(fromFileList(e.target.files));
-                e.target.value = '';
-              }}
-            />
-            <div className="tx-drop" data-dragging={dragging || undefined} data-filled={files.length > 0 || undefined}>
-              <button type="button" className="tx-drop__main" onClick={() => fileInput.current?.click()}>
-                <span className="tx-plus" aria-hidden="true" />
-                <span>{dragging ? 'Bırakın, ekleyelim' : files.length > 0 ? 'Dosya ekle' : 'Dosyaları seçin ya da bırakın'}</span>
-              </button>
-              <button type="button" className="tx-textbtn" onClick={() => folderInput.current?.click()}>
-                Klasör seç
-              </button>
-            </div>
+          {files.length > 0 ? (
+            <>
+              <p className="tx-sum">
+                {files.length} dosya, {formatBytes(total)}
+              </p>
+              <ul className="tx-files">
+                {files.map((f, i) => (
+                  <li key={`${f.name}-${f.file.size}-${f.file.lastModified}`}>
+                    <span className="tx-files__name" title={f.name}>
+                      {f.name}
+                    </span>
+                    <span className="tx-files__size">{formatBytes(f.file.size)}</span>
+                    <button type="button" className="tx-x" aria-label={`${f.name} dosyasını çıkar`} onClick={() => setFiles(files.filter((_, j) => j !== i))} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
 
-            {files.length > 0 ? (
-              <>
-                <p className="tx-sum">
-                  {files.length} dosya, {formatBytes(total)}
-                </p>
-                <ul className="tx-files">
-                  {files.map((f, i) => (
-                    <li key={`${f.name}-${f.file.size}-${f.file.lastModified}`}>
-                      <span className="tx-files__name" title={f.name}>
-                        {f.name}
-                      </span>
-                      <span className="tx-files__size">{formatBytes(f.file.size)}</span>
-                      <button type="button" className="tx-x" aria-label={`${f.name} dosyasını çıkar`} onClick={() => setFiles(files.filter((_, j) => j !== i))} />
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
-
-            <div className="contact-field">
-              <label className="contact-label" htmlFor="tx-title">
-                Başlık
-              </label>
-              <input id="tx-title" className="contact-input" value={title} maxLength={TRANSFER_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
-            </div>
+          {mode === 'mail' ? (
             <div className="contact-field">
               <label className="contact-label" htmlFor="tx-to">
-                Alıcı e-postaları (isteğe bağlı)
+                Alıcı e-postaları
               </label>
               <input
                 id="tx-to"
@@ -373,60 +366,99 @@ export function SendPanel({ transfers, showSender }: { transfers: TransferSummar
                 onChange={(e) => setRecipients(e.target.value)}
               />
               <p id="tx-to-hint" className="tx-hint">
-                Virgülle ayırın. Boş bırakırsanız yalnızca bağlantı oluşur.
+                Birden fazlaysa virgülle ayırın.
               </p>
             </div>
-            <div className="contact-field">
-              <label className="contact-label" htmlFor="tx-message">
-                Mesaj (isteğe bağlı)
-              </label>
-              <textarea
-                id="tx-message"
-                className="contact-input tx-message"
-                rows={2}
-                value={message}
-                maxLength={TRANSFER_MESSAGE_MAX}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-            </div>
-            <fieldset className="tx-days">
-              <legend className="contact-label">Bağlantı süresi</legend>
-              <div>
-                {TRANSFER_EXPIRY_OPTIONS.map((d) => (
-                  <label key={d}>
-                    <input type="radio" name="days" value={d} checked={days === d} onChange={() => setDays(d)} />
-                    <span>{d} gün</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="contact-field">
-              <label className="contact-label" htmlFor="tx-password">
-                Şifre (isteğe bağlı)
-              </label>
-              {/* Shown as text: the sender has to pass it on to the client. */}
-              <input
-                id="tx-password"
-                className="contact-input"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={password}
-                maxLength={TRANSFER_PASSWORD_MAX}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+          ) : null}
+          <div className="contact-field">
+            <label className="contact-label" htmlFor="tx-title">
+              Başlık
+            </label>
+            <input id="tx-title" className="contact-input" value={title} maxLength={TRANSFER_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
           </div>
-          <div className="tx-foot">
-            <p className="contact-form-error tx-error" role="alert">
-              {error}
-            </p>
-            <EditorialButton type="submit" variant="primary" className="tx-submit" disabled={starting || files.length === 0} aria-busy={starting}>
-              {starting ? 'Hazırlanıyor' : 'Gönder'}
-            </EditorialButton>
+          <div className="contact-field">
+            <label className="contact-label" htmlFor="tx-message">
+              Mesaj (isteğe bağlı)
+            </label>
+            <textarea
+              id="tx-message"
+              className="contact-input tx-message"
+              rows={2}
+              value={message}
+              maxLength={TRANSFER_MESSAGE_MAX}
+              onChange={(e) => setMessage(e.target.value)}
+            />
           </div>
-        </form>
-      )}
-    </>
+        </div>
+      </div>
+
+      <div className="tx-options" id="tx-options" data-open={options || undefined} inert={!options}>
+        <div className="tx-options__inner">
+          <fieldset className="tx-mode">
+            <legend className="sr-only">Gönderim şekli</legend>
+            <label>
+              <input type="radio" name="mode" checked={mode === 'mail'} onChange={() => setMode('mail')} />
+              E-posta gönder
+            </label>
+            <label>
+              <input type="radio" name="mode" checked={mode === 'link'} onChange={() => setMode('link')} />
+              Bağlantı oluştur
+            </label>
+          </fieldset>
+          <div className="contact-field">
+            <label className="contact-label" htmlFor="tx-password">
+              Şifre (isteğe bağlı)
+            </label>
+            {/* Shown as text: the sender has to pass it on to the client. */}
+            <input
+              id="tx-password"
+              className="contact-input"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={password}
+              maxLength={TRANSFER_PASSWORD_MAX}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          <p className="tx-hint">
+            {password ? 'Şifreyi alıcıya siz iletin; e-postaya yazılmaz.' : 'Şifre koyarsanız dosyalar yalnızca şifreyle açılır.'}
+          </p>
+        </div>
+      </div>
+
+      <div className="tx-foot">
+        <p className="contact-form-error tx-error" role="alert">
+          {error}
+        </p>
+        <div className="tx-foot__row">
+          <Select
+            label="Bağlantı süresi"
+            value={days}
+            onChange={setDays}
+            options={TRANSFER_EXPIRY_OPTIONS.map((d) => ({ value: d as number, label: expiryOptionLabel(d) }))}
+            icon={
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                <path d="M2.5 4h13v11.5h-13zM2.5 7.5h13M6 2v3.5M12 2v3.5" />
+              </svg>
+            }
+          />
+          <button
+            type="button"
+            className="tx-more"
+            aria-expanded={options}
+            aria-controls="tx-options"
+            aria-label="Seçenekler: e-posta, bağlantı, şifre"
+            title="Seçenekler"
+            onClick={() => setOptions(!options)}
+          >
+            <span aria-hidden="true" />
+          </button>
+        </div>
+        <EditorialButton type="submit" variant="primary" className="tx-submit" disabled={starting || files.length === 0} aria-busy={starting}>
+          {starting ? 'Hazırlanıyor' : mode === 'mail' ? 'Gönder' : 'Bağlantı al'}
+        </EditorialButton>
+      </div>
+    </form>
   );
 }

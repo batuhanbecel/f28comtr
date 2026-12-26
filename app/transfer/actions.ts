@@ -2,22 +2,26 @@
 
 import { cookies, headers } from 'next/headers';
 
-import { assertCan, requireAdmin } from '@/lib/admin/auth';
+import { assertCan, getAdminUser, requireAdmin } from '@/lib/admin/auth';
 import type { ActionResult } from '@/lib/admin/types';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { DriveError, type UploadState } from '@/lib/transfer/drive';
 import { mailTransfer } from '@/lib/transfer/mail';
-import { sanitizeTransferInput, transferLink } from '@/lib/transfer/shared';
+import { sanitizeTransferChange, sanitizeTransferInput, transferLink } from '@/lib/transfer/shared';
 import {
   checkTransferPassword,
   checkUpload,
+  countUse,
   createTransfer,
   deleteTransfer,
   finishTransfer,
+  isTransferTeam,
+  isUnlocked,
   resolveTransfer,
   startUpload,
   unlockCookieName,
   unlockValue,
+  updateTransfer,
 } from '@/lib/transfer/store';
 
 function failure(scope: string, err: unknown): { ok: false; error: string } {
@@ -87,6 +91,28 @@ export async function deleteTransferAction(id: string): Promise<ActionResult> {
   } catch (err) {
     return failure('delete', err);
   }
+}
+
+export async function updateTransferAction(id: string, raw: unknown): Promise<ActionResult> {
+  const user = await requireAdmin();
+  try {
+    assertCan(user, 'transfer.send');
+    const change = sanitizeTransferChange(raw);
+    if (typeof change === 'string') return { ok: false, error: change };
+    await updateTransfer(id, change, user);
+    return { ok: true };
+  } catch (err) {
+    return failure('update', err);
+  }
+}
+
+/** Public: a client opened the preview. The team's own looks are not counted. */
+export async function countPreviewAction(token: string): Promise<void> {
+  const doc = await resolveTransfer(token);
+  if (!doc || !isUnlocked(doc, (await cookies()).get(unlockCookieName(doc))?.value)) return;
+  if (isTransferTeam(doc, await getAdminUser())) return;
+  if (!checkRateLimit(`transfer-preview:${doc._id}`, { windowMs: 60_000, max: 30 }).success) return;
+  await countUse(doc._id, 'previews').catch(() => undefined);
 }
 
 export interface UnlockState {

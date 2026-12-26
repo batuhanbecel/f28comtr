@@ -103,6 +103,7 @@ export type ActivityAction =
   | 'two_factor_disable'
   | 'two_factor_reset'
   | 'transfer_send'
+  | 'transfer_update'
   | 'transfer_delete';
 
 export interface ActivityEntry {
@@ -157,6 +158,7 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   two_factor_disable: 'İki adımlı doğrulamayı kapattı',
   two_factor_reset: 'İki adımlı doğrulamayı sıfırladı',
   transfer_send: 'Dosya gönderdi',
+  transfer_update: 'Transferi düzenledi',
   transfer_delete: 'Transferi sildi',
 };
 

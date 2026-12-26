@@ -38,6 +38,10 @@ export interface PageField {
   itemType?: string;
   /** repeater: label for the add button / item heading. */
   itemLabel?: string;
+  /** images: most the list may hold. */
+  max?: number;
+  /** images: each one carries its own alt text. */
+  withAlt?: boolean;
 }
 
 export interface PageGroup {
@@ -407,6 +411,17 @@ export function getPageDoc(type: string): PageDocConfig | undefined {
   return PAGE_DOCS.find((d) => d.type === type);
 }
 
+/** Rotating photographs behind transfer.f28.com.tr. */
+export const TRANSFER_IMAGES_FIELD: PageField = {
+  name: 'transferImages',
+  title: 'Transfer arka planı',
+  type: 'images',
+  max: 10,
+  withAlt: true,
+  description:
+    'Transfer sayfasının arkasında sırayla dönen fotoğraflar, en fazla 10. Yatay görseller en iyi sonucu verir. Alt metin, sağ altta imza olarak görünür (ör. “Sanatçı · Marka”). Boşsa Seçili İşler gösterilir.',
+};
+
 /** Site Görselleri & Logolar (singleton "siteAssets"). */
 export const SITE_ASSETS_TYPE = 'siteAssets';
 export const SITE_ASSETS_FIELDS: PageField[] = [
@@ -448,6 +463,7 @@ export const SITE_ASSETS_FIELDS: PageField[] = [
       },
     ],
   },
+  TRANSFER_IMAGES_FIELD,
 ];
 
 /* ── Sanitising (server actions receive untrusted JSON) ───────────────── */
@@ -496,7 +512,14 @@ export function cleanPageValue(field: PageField, raw: unknown): unknown {
       return cleanImage(raw);
     case 'images': {
       if (!Array.isArray(raw)) return undefined;
-      const list = raw.slice(0, 200).map(cleanImage).filter((x): x is AdminImage => Boolean(x));
+      const list = raw
+        .map((item) => {
+          const img = cleanImage(item);
+          const alt = field.withAlt && isObj(item) && typeof item.alt === 'string' ? item.alt.trim().slice(0, 160) : '';
+          return img && alt ? { ...img, alt } : img;
+        })
+        .filter((x): x is AdminImage => Boolean(x))
+        .slice(0, field.max ?? 200);
       return list.length ? list : undefined;
     }
     case 'string[]': {

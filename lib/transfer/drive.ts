@@ -200,6 +200,42 @@ export async function closeFolder(folderId: string, permissionId?: string): Prom
   await request(`${url}?supportsAllDrives=true&fields=id`, { method: 'PATCH', body: JSON.stringify({ trashed: true }) }).catch(ignoreMissing);
 }
 
+/** Takes an expired transfer's folder back out of the trash. False once Google has deleted it for good. */
+export async function restoreFolder(folderId: string): Promise<boolean> {
+  try {
+    await request(`${API}/${encodeURIComponent(folderId)}?supportsAllDrives=true&fields=id`, { method: 'PATCH', body: JSON.stringify({ trashed: false }) });
+    return true;
+  } catch (err) {
+    if (err instanceof DriveError && err.status === 404) return false;
+    throw err;
+  }
+}
+
+/**
+ * Google's own picture of a file (photos, PSD, PDF, video, Office), `size` px on its long edge.
+ * Null when there is none, or not yet: Google makes them shortly after the upload.
+ */
+export async function thumbnail(fileId: string, size: number): Promise<Response | null> {
+  const res = await request(`${API}/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=thumbnailLink`);
+  const { thumbnailLink } = await json<{ thumbnailLink?: string }>(res);
+  if (!thumbnailLink) return null;
+  // Shared files need no credentials here, so the token stays out of it.
+  const image = await fetch(thumbnailLink.replace(/=s\d+$/, `=s${size}`), { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  return image.ok && image.headers.get('content-type')?.startsWith('image/') ? image : null;
+}
+
+/** Bytes used and available in the connected account; `limit` is null on unlimited plans. */
+export async function storageUsage(): Promise<{ used: number; limit: number | null }> {
+  const res = await request('https://www.googleapis.com/drive/v3/about?fields=storageQuota(usage,limit)');
+  const { storageQuota } = await json<{ storageQuota?: { usage?: string; limit?: string } }>(res);
+  return { used: Number(storageQuota?.usage ?? 0), limit: storageQuota?.limit ? Number(storageQuota.limit) : null };
+}
+
+/** Google's viewer for video, PDF and Office files. */
+export function drivePreviewUrl(fileId: string): string {
+  return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+}
+
 /** Direct download. `confirm=t` skips Google's "too large to scan for viruses" page. */
 export function driveDownloadUrl(fileId: string): string {
   return `https://drive.usercontent.google.com/download?${new URLSearchParams({ id: fileId, export: 'download', confirm: 't' })}`;

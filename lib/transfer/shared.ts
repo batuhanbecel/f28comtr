@@ -13,7 +13,12 @@ export const TRANSFER_ID_PREFIX = 'admin.transfer.';
 export const TRANSFER_SURFACE_HEADER = 'x-f28-transfer';
 export const DEFAULT_TRANSFER_ORIGIN = 'https://transfer.f28.com.tr';
 
-export const TRANSFER_EXPIRY_OPTIONS = [3, 7, 14, 30] as const;
+/** 0 = kept until somebody deletes it. */
+export const TRANSFER_EXPIRY_OPTIONS = [3, 7, 14, 30, 0] as const;
+/** `expiresAt` of a transfer without a last day: a real date, so every comparison keeps working. */
+export const TRANSFER_FOREVER = '9999-12-31T00:00:00.000Z';
+/** Google empties its trash after 30 days; an expired transfer can be reopened until then. */
+export const TRANSFER_RECOVER_DAYS = 28;
 export const TRANSFER_DEFAULT_DAYS = 7;
 export const TRANSFER_MAX_FILES = 300;
 /** Drive refuses a file above 750 GB and blocks the account for 24 hours; stay well below. */
@@ -51,9 +56,14 @@ export interface TransferSummary {
   id: string;
   title: string;
   link: string | null;
-  fileCount: number;
+  message: string;
+  recipients: string[];
+  files: Pick<TransferFile, '_key' | 'name' | 'size' | 'mime'>[];
   totalSize: number;
   downloads: number;
+  previews: number;
+  /** Past its last day: the link is closed, but the files can still be brought back. */
+  expired: boolean;
   hasPassword: boolean;
   createdAt: string;
   expiresAt: string;
@@ -130,7 +140,41 @@ export function sanitizeTransferInput(raw: unknown): TransferInput | string {
 }
 
 export function transferExpiry(now: Date, days: number): string {
-  return new Date(now.getTime() + days * DAY_MS).toISOString();
+  return days === 0 ? TRANSFER_FOREVER : new Date(now.getTime() + days * DAY_MS).toISOString();
+}
+
+export const isForever = (expiresAt: string) => expiresAt === TRANSFER_FOREVER;
+
+export const expiryOptionLabel = (days: number) => (days === 0 ? 'Süresiz' : `${days} gün`);
+
+export interface TransferChange {
+  title?: string;
+  days?: number;
+  /** Empty string removes the password. */
+  password?: string;
+}
+
+/** Whitelists an edit of a sent transfer. Returns a Turkish error for anything unacceptable. */
+export function sanitizeTransferChange(raw: unknown): TransferChange | string {
+  if (!raw || typeof raw !== 'object') return 'Geçersiz form.';
+  const o = raw as Record<string, unknown>;
+  const out: TransferChange = {};
+  if (o.title !== undefined) {
+    out.title = cleanText(o.title, TRANSFER_TITLE_MAX);
+    if (!out.title) return 'Başlık boş olamaz.';
+  }
+  if (o.days !== undefined) {
+    if (!(TRANSFER_EXPIRY_OPTIONS as readonly unknown[]).includes(o.days)) return 'Geçersiz süre.';
+    out.days = o.days as number;
+  }
+  if (o.password !== undefined) {
+    if (typeof o.password !== 'string') return 'Geçersiz şifre.';
+    if (o.password && (o.password.length < TRANSFER_PASSWORD_MIN || o.password.length > TRANSFER_PASSWORD_MAX)) {
+      return `Şifre ${TRANSFER_PASSWORD_MIN} ile ${TRANSFER_PASSWORD_MAX} karakter arasında olmalı.`;
+    }
+    out.password = o.password;
+  }
+  return Object.keys(out).length > 0 ? out : 'Değişiklik yok.';
 }
 
 /** Decimal comma in Turkish, point in English: "1,4 GB" / "1.4 GB". */
