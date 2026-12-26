@@ -21,10 +21,7 @@ const COPY = {
     from: (name: string) => `${name} size dosya gönderdi`,
     files: (n: number) => `${n} dosya`,
     until: (d: string) => `Son gün ${d}`,
-    all: 'Tümünü indir',
-    one: 'İndir',
     download: (name: string) => `${name} dosyasını indir`,
-    started: 'İndirme başladı. Tarayıcı sorarsa birden fazla dosyaya izin verin.',
     goneTitle: 'Bu bağlantı artık açık değil',
     gone: 'Transferin süresi dolmuş, silinmiş ya da adres eksik kopyalanmış olabilir. Gönderenden yeni bir bağlantı isteyin.',
     lockedTitle: 'Dosyalar şifreli',
@@ -42,10 +39,7 @@ const COPY = {
     from: (name: string) => `${name} sent you files`,
     files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
     until: (d: string) => `Available until ${d}`,
-    all: 'Download all',
-    one: 'Download',
     download: (name: string) => `Download ${name}`,
-    started: 'Download started. If the browser asks, allow multiple files.',
     goneTitle: 'This link is no longer open',
     gone: 'The transfer may have expired or been removed, or the address was copied incompletely. Ask the sender for a new link.',
     lockedTitle: 'These files are protected',
@@ -154,8 +148,9 @@ export default async function TransferDownloadPage({ params }: { params: Promise
           </div>
           <div className="tx-foot">
             <DownloadAll
-              urls={doc.files.map((f) => `${base}/${f._key}`)}
-              copy={{ all: t.all, one: t.one, started: t.started }}
+              files={doc.files.map((f) => ({ url: `${base}/${f._key}`, name: f.name, size: f.size }))}
+              title={doc.title}
+              lang={lang}
             />
             {isForever(doc.expiresAt) ? null : <p className="tx-hint">{t.until(until)}</p>}
           </div>

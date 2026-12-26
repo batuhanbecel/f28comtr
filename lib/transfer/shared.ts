@@ -34,7 +34,11 @@ export const TRANSFER_ABANDONED_DAYS = 3;
 
 const DAY_MS = 86_400_000;
 const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
-const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
+/**
+ * Ten letters and digits, always with a digit: that keeps a link apart from the site's own
+ * ten-letter paths (/production, /portfolios). Links sent before had 43 characters and still work.
+ */
+const TOKEN_RE = /^(?:(?=[A-Za-z]*\d)[A-Za-z0-9]{10}|[A-Za-z0-9_-]{43})$/;
 const ID_RE = /^admin\.transfer\.[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const KEY_RE = /^f\d{1,3}$/;
 
@@ -211,6 +215,18 @@ export type TransferRoute = { kind: 'none' } | { kind: 'page'; path: string } | 
  * the send page and "/<token>" a transfer; every other page belongs to the
  * main site. On other hosts only /transfer itself is a transfer page.
  */
+/** Largest piece of a file one zip request may ask for. */
+export const ZIP_PART_SIZE = 32 * 1024 ** 2;
+
+/** A zip request's `Range: bytes=a-b`, cut to the file and the largest part; null when it is not usable. */
+export function zipPartRange(header: string | null, size: number): { from: number; to: number } | null {
+  const m = /^bytes=(\d{1,15})-(\d{1,15})$/.exec(header ?? '');
+  if (!m) return null;
+  const from = Number(m[1]);
+  const to = Math.min(Number(m[2]), size - 1, from + ZIP_PART_SIZE - 1);
+  return from <= to ? { from, to } : null;
+}
+
 export function transferRoute(host: string | null, pathname: string): TransferRoute {
   if (pathname === '/transfer' || pathname.startsWith('/transfer/')) return { kind: 'page', path: pathname };
   if (!host || host.toLowerCase() !== new URL(transferOrigin()).host) return { kind: 'none' };

@@ -21,8 +21,6 @@ const COPY = {
     download: 'İndir',
     files: (n: number) => `${n} dosya`,
     none: 'Bu dosyanın önizlemesi yok ya da henüz hazırlanıyor. İndirerek açabilirsiniz.',
-    all: 'Tümünü indir',
-    started: 'İndirme başladı. Tarayıcı sorarsa birden fazla dosyaya izin verin.',
   },
   en: {
     close: 'Close',
@@ -35,8 +33,6 @@ const COPY = {
     download: 'Download',
     files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
     none: 'This file has no preview, or it is still being prepared. Download it to open it.',
-    all: 'Download all',
-    started: 'Download started. If the browser asks, allow multiple files.',
   },
 } as const;
 
@@ -188,8 +184,9 @@ export function PreviewGallery({
             </div>
             <div className="tx-gallery__get">
               <DownloadAll
-                urls={files.map((f) => `${base}/${f._key}`)}
-                copy={{ all: t.all, one: t.download, started: t.started }}
+                files={files.map((f) => ({ url: `${base}/${f._key}`, name: f.name, size: f.size }))}
+                title={title}
+                lang={lang}
               />
             </div>
           </header>

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,6 +29,7 @@ vi.mock('@/lib/admin/client', () => ({
   }),
 }));
 
+import { getAdminConfig } from '@/lib/admin/session';
 import {
   createTransfer,
   deleteTransfer,
@@ -59,7 +60,7 @@ const doc = (over: Partial<TransferDoc> = {}): TransferDoc => ({
   files: [{ _key: 'f0', name: 'a.jpg', size: 10, mime: 'image/jpeg' }],
   totalSize: 10,
   folderId: 'folder1',
-  tokenHash: 'x',
+  tokenHash: createHash('sha256').update(transferToken(ID)).digest('hex'),
   recipients: [],
   days: 7,
   createdBy: { id: sender.id, name: sender.name },
@@ -114,6 +115,20 @@ describe('sending', () => {
       ID,
       expect.objectContaining({ status: 'ready', permissionId: 'perm1', expiresAt: '2026-06-09T10:00:00.000Z' }),
     );
+  });
+});
+
+describe('links', () => {
+  it('are ten letters and digits, with a digit in every one', () => {
+    for (let i = 0; i < 500; i++) expect(transferToken(`t${i}`)).toMatch(/^(?=.*\d)[A-Za-z0-9]{10}$/);
+  });
+
+  it('keep the long address of an older transfer', async () => {
+    const secret = getAdminConfig()!.secret;
+    const long = createHmac('sha256', secret).update(`transfer-link:${ID}`, 'utf8').digest('base64url');
+    db.fetch.mockResolvedValue(doc({ status: 'ready', tokenHash: createHash('sha256').update(long).digest('hex') }));
+    expect((await finishTransfer(ID, sender, NOW)).token).toBe(long);
+    expect(await resolveTransfer(long, NOW)).not.toBeNull();
   });
 });
 
