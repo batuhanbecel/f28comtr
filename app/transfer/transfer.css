@@ -175,8 +175,12 @@
     min-height: 34rem;
     justify-content: center;
   }
+  /* Without the rail the logo and the links keep the site header's distance from the edge. */
+  .tx:not(:has(.tx-rail)) {
+    --tx-gutter: 3rem;
+  }
   .tx:has(.tx-rail) {
-    --tx-rail: 5.5rem;
+    --tx-rail: 7rem;
   }
   .tx:has(.tx-rail[data-folded]) {
     --tx-rail: 0rem;
@@ -202,7 +206,7 @@
   }
   /* Starts after the rail: it lies above it and would take the clicks on its logo. */
   .tx:has(.tx-rail) .tx__bar {
-    left: 5.5rem;
+    left: 7rem;
     justify-content: flex-end;
   }
   .tx__panel {
@@ -220,7 +224,7 @@
     transition: margin-left 0.35s var(--ease-out, ease);
   }
   .tx:has(.tx-rail) {
-    --tx-clear: 4.5rem;
+    --tx-clear: 5.5rem;
   }
   .tx__corner {
     top: auto;
@@ -236,7 +240,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    width: 5.5rem;
+    width: 7rem;
     padding-block: 1.25rem;
     color: rgb(var(--c-fg));
   }
@@ -404,11 +408,11 @@
       visibility 0.35s;
   }
   .tx-options[data-open] {
-    width: 19rem;
+    width: min(19rem, 100vw - 31rem);
     visibility: visible;
   }
   .tx-options__inner {
-    width: 19rem;
+    width: min(19rem, 100vw - 31rem);
     height: 100%;
     padding: 1.25rem;
     overflow-y: auto;
