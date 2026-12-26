@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
+import { Fragment } from 'react';
 
 import { getServerLang } from '@/lib/serverLang';
 import { formatBytes, isForever } from '@/lib/transfer/shared';
@@ -22,7 +23,6 @@ const COPY = {
     until: (d: string) => `Son gün ${d}`,
     all: 'Tümünü indir',
     one: 'İndir',
-    drive: 'Google Drive’da aç',
     download: (name: string) => `${name} dosyasını indir`,
     started: 'İndirme başladı. Tarayıcı sorarsa birden fazla dosyaya izin verin.',
     goneTitle: 'Bu bağlantı artık açık değil',
@@ -44,7 +44,6 @@ const COPY = {
     until: (d: string) => `Available until ${d}`,
     all: 'Download all',
     one: 'Download',
-    drive: 'Open in Google Drive',
     download: (name: string) => `Download ${name}`,
     started: 'Download started. If the browser asks, allow multiple files.',
     goneTitle: 'This link is no longer open',
@@ -65,6 +64,15 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title, description: 'f/2.8 Transfer', openGraph: { title, description: 'f/2.8 Transfer' }, robots: { index: false, follow: false } };
 }
 
+/** File names have no spaces: lets a long one wrap after _ and - instead of in the middle of a word. */
+const breakable = (name: string) =>
+  name.split(/(?<=[_-])/).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 ? <wbr /> : null}
+      {part}
+    </Fragment>
+  ));
+
 /** What a client sees: no account, no upload, only their files. */
 export default async function TransferDownloadPage({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, lang] = await Promise.all([params, getServerLang()]);
@@ -78,7 +86,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
 
   if (!doc) {
     return (
-      <TransferShell lang={lang} bar={bar}>
+      <TransferShell lang={lang} bar={bar} centered>
         <div className="tx-body">
           <h1 className="heading-lg">{t.goneTitle}</h1>
           <p className="tx-text">{t.gone}</p>
@@ -89,7 +97,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
 
   if (!isUnlocked(doc, (await cookies()).get(unlockCookieName(doc))?.value)) {
     return (
-      <TransferShell lang={lang} bar={bar}>
+      <TransferShell lang={lang} bar={bar} centered>
         <div className="tx-body">
           <h1 className="heading-lg">{t.lockedTitle}</h1>
           <p className="tx-text">{t.locked}</p>
@@ -107,49 +115,50 @@ export default async function TransferDownloadPage({ params }: { params: Promise
   });
   const base = `/api/transfer/${token}`;
   return (
-    <TransferShell lang={lang} bar={bar}>
-      <div className="tx-form">
-        <div className="tx-scroll">
-          <div>
-            <p className="tx-kicker">{t.from(doc.createdBy.name)}</p>
-            <h1 className="heading-lg tx-title">{doc.title}</h1>
+    <TransferShell lang={lang} bar={bar} centered>
+      <div className="tx-form tx-form--get">
+        <DownloadPreview
+          token={token}
+          title={doc.title}
+          lang={lang}
+          files={doc.files.map(({ _key, name, size, mime }) => ({ _key, name, size, mime }))}
+        />
+        <div className="tx-side">
+          <div className="tx-scroll">
+            <div>
+              <p className="tx-kicker">{t.from(doc.createdBy.name)}</p>
+              <h1 className="heading-lg tx-title">{breakable(doc.title.replace(/\.[a-z0-9]{2,5}$/i, ''))}</h1>
+            </div>
+            {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
+            <div>
+              <p className="tx-sum">
+                {t.files(doc.files.length)}, {formatBytes(doc.totalSize, lang)}
+              </p>
+              <ul className="tx-files">
+                {doc.files.map((f) => (
+                  <li key={f._key}>
+                    <p>
+                      <span className="tx-files__full">{breakable(f.name)}</span>
+                      <span className="tx-files__size">{formatBytes(f.size, lang)}</span>
+                    </p>
+                    {/* A download route, not a page: next/link would prefetch and count it. */}
+                    <a className="tx-get" href={`${base}/${f._key}`} rel="nofollow" aria-label={t.download(f.name)}>
+                      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                        <path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M2.5 14h11" />
+                      </svg>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
-          <DownloadPreview
-            token={token}
-            title={doc.title}
-            lang={lang}
-            files={doc.files.map(({ _key, name, size, mime }) => ({ _key, name, size, mime }))}
-          />
-          {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
-          <div>
-            <p className="tx-sum">
-              {t.files(doc.files.length)}, {formatBytes(doc.totalSize, lang)}
-            </p>
-            <ul className="tx-files">
-              {doc.files.map((f) => (
-                <li key={f._key}>
-                  <span className="tx-files__name" title={f.name}>
-                    {f.name}
-                  </span>
-                  <span className="tx-files__size">{formatBytes(f.size, lang)}</span>
-                  {/* A download route, not a page: next/link would prefetch and count it. */}
-                  <a className="tx-get" href={`${base}/${f._key}`} rel="nofollow" aria-label={t.download(f.name)}>
-                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                      <path d="M8 2v8.5M4.5 7.5 8 11l3.5-3.5M2.5 14h11" />
-                    </svg>
-                  </a>
-                </li>
-              ))}
-            </ul>
+          <div className="tx-foot">
+            <DownloadAll
+              urls={doc.files.map((f) => `${base}/${f._key}`)}
+              copy={{ all: t.all, one: t.one, started: t.started }}
+            />
+            {isForever(doc.expiresAt) ? null : <p className="tx-hint">{t.until(until)}</p>}
           </div>
-        </div>
-        <div className="tx-foot">
-          <DownloadAll
-            urls={doc.files.map((f) => `${base}/${f._key}`)}
-            folder={`${base}/folder`}
-            copy={{ all: t.all, one: t.one, drive: t.drive, started: t.started }}
-          />
-          {isForever(doc.expiresAt) ? null : <p className="tx-hint">{t.until(until)}</p>}
         </div>
       </div>
     </TransferShell>

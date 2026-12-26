@@ -112,6 +112,15 @@
   line-height: 48px;
   white-space: nowrap;
 }
+/* Centres the capitals themselves, not the line box around them. */
+@supports (text-box: trim-both cap alphabetic) {
+  .tx-chip {
+    height: auto;
+    padding-block: calc((48px - 1cap) / 2);
+    line-height: 1.2;
+    text-box: trim-both cap alphabetic;
+  }
+}
 .tx-square {
   display: grid;
   flex: none;
@@ -686,6 +695,70 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
+/* What a client sees: the pictures first, then the files with their names in full.
+   Side by side in the middle of the page from 1024px, stacked below that. */
+.tx-side {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.tx-side .tx-scroll {
+  flex: 1;
+  gap: 1.75rem;
+}
+.tx-side .tx-title {
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+.tx-side .tx-files li {
+  grid-template-columns: minmax(0, 1fr) 44px;
+  padding-block: 0.75rem;
+}
+.tx-side .tx-files li:last-child {
+  border-bottom: 0;
+}
+.tx-files__full {
+  display: block;
+  margin-bottom: 0.2rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.tx-form--get > .tx-strip {
+  flex: none;
+  height: 12rem;
+  border-radius: 0;
+}
+@media (min-width: 768px) {
+  .tx__panel--center {
+    align-self: center;
+    margin-left: 0;
+  }
+  .tx-form--get {
+    width: 30rem;
+  }
+  .tx-side .tx-scroll {
+    padding: 1.75rem;
+  }
+  .tx-side .tx-foot {
+    padding: 1.25rem 1.75rem;
+  }
+}
+@media (min-width: 1024px) {
+  .tx-form--get {
+    flex-direction: row;
+    width: min(60rem, 100vw - 6rem);
+    height: 34rem;
+  }
+  .tx-form--get > .tx-strip {
+    grid-auto-columns: auto;
+    grid-auto-rows: minmax(0, 1fr);
+    grid-auto-flow: row;
+    width: 50%;
+    height: 100%;
+  }
+}
 .tx-title {
   margin-top: 0.5rem;
   overflow-wrap: anywhere;
@@ -756,6 +829,14 @@
   margin-left: 0.08em;
   font-size: 0.4em;
   letter-spacing: 0;
+}
+.tx-progress {
+  font-variant-numeric: tabular-nums;
+}
+.tx-progress span {
+  display: block;
+  min-height: 1lh;
+  white-space: nowrap;
 }
 .tx-track {
   height: 2px;
@@ -1078,6 +1159,7 @@
   grid-auto-flow: column;
   width: 100%;
   height: 6.5rem;
+  gap: 2px;
   overflow: hidden;
   border-radius: var(--tx-r-sm);
 }
@@ -1087,15 +1169,14 @@
 }
 .tx-strip__label {
   position: absolute;
-  top: 50%;
-  left: 50%;
+  right: 0.6rem;
+  bottom: 0.6rem;
   padding: 0.45rem 1rem;
   border-radius: var(--tx-r-sm);
   background: #fff;
   color: #0a0a0a;
   font-size: 0.875rem;
   font-weight: 600;
-  transform: translate(-50%, -50%);
 }
 /* Always dark, like a light table for the pictures. */
 .tx-gallery {

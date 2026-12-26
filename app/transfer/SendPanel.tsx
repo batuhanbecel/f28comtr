@@ -254,8 +254,12 @@ export function SendPanel() {
           </>
         ) : (
           <div className="tx-text">
-            <p>
-              {formatBytes(progress.sent)} / {formatBytes(total)}, {progress.left}
+            {/* One line each, whatever the numbers: the card must not move while they change. */}
+            <p className="tx-progress">
+              <span>
+                {formatBytes(progress.sent)} / {formatBytes(total)}
+              </span>
+              <span>{progress.left}</span>
             </p>
             <p>Bu sekmeyi kapatmayın.</p>
           </div>

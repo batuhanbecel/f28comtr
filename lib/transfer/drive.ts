@@ -240,7 +240,3 @@ export function drivePreviewUrl(fileId: string): string {
 export function driveDownloadUrl(fileId: string): string {
   return `https://drive.usercontent.google.com/download?${new URLSearchParams({ id: fileId, export: 'download', confirm: 't' })}`;
 }
-
-export function driveFolderUrl(folderId: string): string {
-  return `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}`;
-}
