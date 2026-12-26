@@ -28,6 +28,7 @@ const PARALLEL = 3;
 /** A transfer in flight; kept so a retry continues instead of starting over. */
 interface Job {
   id: string;
+  link: string;
   keys: string[];
   files: PickedFile[];
   sent: number[];
@@ -38,7 +39,7 @@ interface Job {
 
 type Phase =
   | { kind: 'form' }
-  | { kind: 'sending'; failed?: string }
+  | { kind: 'sending'; link: string; failed?: string }
   | { kind: 'done'; link: string; expiresAt: string; mailFailed: string[]; mailed: number };
 
 function unwrap<T>(res: { ok: true; data: T } | { ok: false; error: string }): T {
@@ -144,7 +145,7 @@ export function SendPanel() {
     };
     current.startedAt = Date.now();
     current.startedWith = current.sent.reduce((n, s, i) => n + (current.done.has(i) ? s : 0), 0);
-    setPhase({ kind: 'sending' });
+    setPhase({ kind: 'sending', link: current.link });
     try {
       await runPool(current.files, PARALLEL, async ({ file }, i) => {
         if (current.done.has(i)) return;
@@ -172,7 +173,7 @@ export function SendPanel() {
       if (signal.aborted) return;
       // Stop the other files too; a retry picks up the ones that are missing.
       controller.abort();
-      setPhase({ kind: 'sending', failed: err instanceof Error && !err.message.startsWith('upload ') ? err.message : 'Bağlantı koptu.' });
+      setPhase({ kind: 'sending', link: current.link, failed: err instanceof Error && !err.message.startsWith('upload ') ? err.message : 'Bağlantı koptu.' });
     }
   }
 
@@ -198,8 +199,8 @@ export function SendPanel() {
     setError('');
     setStarting(true);
     try {
-      const { id, keys } = unwrap(await createTransferAction(raw));
-      const next: Job = { id, keys, files, sent: files.map(() => 0), done: new Set(), startedAt: 0, startedWith: 0 };
+      const { id, keys, link } = unwrap(await createTransferAction(raw));
+      const next: Job = { id, link, keys, files, sent: files.map(() => 0), done: new Set(), startedAt: 0, startedWith: 0 };
       job.current = next;
       setProgress({ sent: 0, left: 'başlıyor' });
       void run(next);
@@ -264,6 +265,10 @@ export function SendPanel() {
             <p>Bu sekmeyi kapatmayın.</p>
           </div>
         )}
+        <div className="tx-early">
+          <CopyLink link={phase.link} compact />
+          <p className="tx-hint">Bağlantıyı şimdiden paylaşabilirsiniz. Dosyalar yükleme bitince açılır; iptal ederseniz bağlantı çalışmaz.</p>
+        </div>
         <button type="button" className="tx-textbtn" onClick={cancel}>
           Transferi iptal et
         </button>
@@ -290,9 +295,9 @@ export function SendPanel() {
           </p>
         ) : null}
         <CopyLink link={phase.link} />
-        <button type="button" className="tx-textbtn" onClick={reset}>
-          Yeni transfer
-        </button>
+        <EditorialButton className="tx-submit" onClick={reset}>
+          Yeni dosya gönder
+        </EditorialButton>
       </div>
     );
   }

@@ -1,21 +1,21 @@
 import type { Metadata } from 'next';
-import { cookies } from 'next/headers';
-import { Fragment } from 'react';
+import { cookies, headers } from 'next/headers';
+import { cache, Fragment } from 'react';
 
 import { getServerLang } from '@/lib/serverLang';
 import { formatBytes, isForever } from '@/lib/transfer/shared';
-import { isUnlocked, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
+import { isUnlocked, pendingTransfer, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
 
 import { TransferShell } from '../TransferShell';
 import { DownloadAll } from './DownloadAll';
 import { DownloadPreview } from './DownloadPreview';
+import { RefreshWhenReady } from './RefreshWhenReady';
 import { UnlockForm } from './UnlockForm';
 
 export const dynamic = 'force-dynamic';
 
 const COPY = {
   tr: {
-    meta: 'Size dosya gönderildi',
     other: 'English',
     otherLang: 'en',
     from: (name: string) => `${name} size dosya gönderdi`,
@@ -24,6 +24,8 @@ const COPY = {
     download: (name: string) => `${name} dosyasını indir`,
     goneTitle: 'Bu bağlantı artık açık değil',
     gone: 'Transferin süresi dolmuş, silinmiş ya da adres eksik kopyalanmış olabilir. Gönderenden yeni bir bağlantı isteyin.',
+    pendingTitle: 'Dosyalar yükleniyor',
+    pending: 'Gönderen dosyaları hâlâ yüklüyor. Bu sayfayı açık bırakın; bitince dosyalar burada görünür.',
     lockedTitle: 'Dosyalar şifreli',
     locked: 'Şifreyi size bağlantıyı gönderen kişiden alabilirsiniz.',
     password: 'Şifre',
@@ -33,7 +35,6 @@ const COPY = {
     limited: 'Çok fazla deneme yapıldı. 10 dakika sonra tekrar deneyin.',
   },
   en: {
-    meta: 'Files for you',
     other: 'Türkçe',
     otherLang: 'tr',
     from: (name: string) => `${name} sent you files`,
@@ -42,6 +43,8 @@ const COPY = {
     download: (name: string) => `Download ${name}`,
     goneTitle: 'This link is no longer open',
     gone: 'The transfer may have expired or been removed, or the address was copied incompletely. Ask the sender for a new link.',
+    pendingTitle: 'Files are uploading',
+    pending: 'The sender is still uploading. Leave this page open and the files will appear here when they are ready.',
     lockedTitle: 'These files are protected',
     locked: 'Ask the person who sent you the link for the password.',
     password: 'Password',
@@ -52,10 +55,29 @@ const COPY = {
   },
 } as const;
 
-/** Link previews in chats show this, so nothing about the transfer itself. */
-export async function generateMetadata(): Promise<Metadata> {
-  const title = COPY[await getServerLang()].meta;
-  return { title, description: 'f/2.8 Transfer', openGraph: { title, description: 'f/2.8 Transfer' }, robots: { index: false, follow: false } };
+// Asked for by the metadata and by the page.
+const load = cache((token: string) => resolveTransfer(token));
+const loadPending = cache((token: string) => pendingTransfer(token));
+
+const withoutExtension = (title: string) => title.replace(/\.[a-z0-9]{2,5}$/i, '');
+
+/** What chats show for the link: the transfer's title and pictures (cover/route.ts), nothing of it behind a password. */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const [{ token }, head] = await Promise.all([params, headers()]);
+  const doc = await load(token);
+  const open = doc && !doc.passwordHash ? doc : null;
+  const title = withoutExtension(open?.title ?? (doc ? '' : (await loadPending(token))?.title) ?? '') || 'f/2.8 Transfer';
+  // Without words: the services that read this send no language.
+  const description = open ? `f/2.8 Transfer, ${formatBytes(open.totalSize)}` : 'f/2.8 Transfer';
+  const cover = `${head.get('x-forwarded-proto') ?? 'http'}://${head.get('host')}/transfer/${encodeURIComponent(token)}/cover`;
+  const images = [{ url: cover, width: 1200, height: 630, alt: title }];
+  return {
+    title,
+    description,
+    openGraph: { title, description, siteName: 'f/2.8 Transfer', images },
+    twitter: { card: 'summary_large_image', title, description, images },
+    robots: { index: false, follow: false },
+  };
 }
 
 /** File names have no spaces: lets a long one wrap after _ and - instead of in the middle of a word. */
@@ -71,7 +93,7 @@ const breakable = (name: string) =>
 export default async function TransferDownloadPage({ params }: { params: Promise<{ token: string }> }) {
   const [{ token }, lang] = await Promise.all([params, getServerLang()]);
   const t = COPY[lang];
-  const doc = await resolveTransfer(token);
+  const doc = await load(token);
   const bar = (
     <a className="tx__tool" href={`?lang=${t.otherLang}`} hrefLang={t.otherLang} lang={t.otherLang}>
       {t.other}
@@ -79,11 +101,13 @@ export default async function TransferDownloadPage({ params }: { params: Promise
   );
 
   if (!doc) {
+    const pending = (await loadPending(token)) !== null;
     return (
       <TransferShell lang={lang} bar={bar} centered>
         <div className="tx-body">
-          <h1 className="heading-lg">{t.goneTitle}</h1>
-          <p className="tx-text">{t.gone}</p>
+          <h1 className="heading-lg">{pending ? t.pendingTitle : t.goneTitle}</h1>
+          <p className="tx-text">{pending ? t.pending : t.gone}</p>
+          {pending ? <RefreshWhenReady /> : null}
         </div>
       </TransferShell>
     );
@@ -121,7 +145,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
           <div className="tx-scroll">
             <div>
               <p className="tx-kicker">{t.from(doc.createdBy.name)}</p>
-              <h1 className="heading-lg tx-title">{breakable(doc.title.replace(/\.[a-z0-9]{2,5}$/i, ''))}</h1>
+              <h1 className="heading-lg tx-title">{breakable(withoutExtension(doc.title))}</h1>
             </div>
             {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
             <div>

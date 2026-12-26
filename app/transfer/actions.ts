@@ -37,13 +37,15 @@ async function pageOrigin(): Promise<string> {
   return origin;
 }
 
-export async function createTransferAction(raw: unknown): Promise<ActionResult<{ id: string; keys: string[] }>> {
+export async function createTransferAction(raw: unknown): Promise<ActionResult<{ id: string; keys: string[]; link: string }>> {
   const user = await requireAdmin();
   try {
     assertCan(user, 'transfer.send');
     const input = sanitizeTransferInput(raw);
     if (typeof input === 'string') return { ok: false, error: input };
-    return { ok: true, data: await createTransfer(input, user) };
+    const origin = await pageOrigin();
+    const { id, keys, token } = await createTransfer(input, user);
+    return { ok: true, data: { id, keys, link: transferLink(token, origin) } };
   } catch (err) {
     return failure('create', err);
   }
