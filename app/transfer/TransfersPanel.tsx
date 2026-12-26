@@ -15,6 +15,7 @@ import {
 } from '@/lib/transfer/shared';
 
 import { deleteTransferAction, updateTransferAction } from './actions';
+import { FileName } from './FileName';
 import { PreviewGallery, PreviewStrip } from './Preview';
 import { Select } from './Select';
 
@@ -97,7 +98,7 @@ export function TransfersPanel({
             ) : (
               <span className="tx-x" aria-hidden="true" />
             )}
-            {current ? 'Transferler’e dön' : 'Kapat'}
+            {current ? 'Transferlere dön' : 'Kapat'}
           </button>
         </div>
         {!transfers ? (
@@ -194,14 +195,18 @@ function List({
                 <button type="button" onClick={() => onOpen(t.id)}>
                   <span className="tx-rows__title">{t.title}</span>
                   <span className="tx-rows__meta">
-                    <span>{day(t.createdAt)}</span>
-                    <span>
-                      {formatBytes(t.totalSize)} ({t.files.length} dosya)
-                    </span>
-                    <span>{t.downloads > 0 ? 'İndirildi' : 'Henüz indirilmedi'}</span>
-                    {showSender ? <span>{t.createdBy}</span> : null}
-                    {t.expired ? <span className="tx-warn">Süresi doldu, kurtarılabilir</span> : null}
-                    {isForever(t.expiresAt) ? <span>Süresiz</span> : null}
+                    {day(t.createdAt)}, {t.files.length} dosya, {formatBytes(t.totalSize)}
+                    {showSender ? `, ${t.createdBy}` : ''}
+                  </span>
+                  <span className="tx-rows__meta">
+                    {t.downloads > 0 ? `${t.downloads} indirme` : 'Henüz indirilmedi'},{' '}
+                    {t.expired ? (
+                      <span className="tx-warn">süresi doldu, yeniden açılabilir</span>
+                    ) : isForever(t.expiresAt) ? (
+                      'süresiz'
+                    ) : (
+                      `son gün ${day(t.expiresAt)}`
+                    )}
                   </span>
                 </button>
               </li>
@@ -296,6 +301,11 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
       ) : (
         <p className="tx-hint">Bağlantı artık gösterilemiyor, ama gönderdiğiniz bağlantı çalışmaya devam ediyor.</p>
       )}
+      {token && t.link ? (
+        <a className="tx-textbtn" href={t.link} target="_blank" rel="noopener">
+          Alıcının gördüğü sayfayı aç
+        </a>
+      ) : null}
       <p className="contact-form-error tx-error" role="alert">
         {error}
       </p>
@@ -311,7 +321,7 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
             <Select<number>
               label="Yeni süre"
               value={null}
-              placeholder={t.expired ? 'Kurtar' : 'Süreyi değiştir'}
+              placeholder={t.expired ? 'Yeniden aç' : 'Süreyi değiştir'}
               disabled={busy}
               onChange={(days) => change({ days }, t.expired ? 'Transfer yeniden açıldı.' : 'Süre değişti.')}
               options={TRANSFER_EXPIRY_OPTIONS.map((d) => ({ value: d, label: d === 0 ? expiryOptionLabel(d) : `Bugünden ${expiryOptionLabel(d)}` }))}
@@ -334,7 +344,7 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
             ) : (
               <div className="tx-actions">
                 <button type="button" className="tx-textbtn" onClick={() => setEditing('password')}>
-                  {t.hasPassword ? 'Değiştir' : 'Şifre koy'}
+                  {t.hasPassword ? 'Değiştir' : 'Şifre ekle'}
                 </button>
                 {t.hasPassword ? (
                   <button type="button" className="tx-textbtn" disabled={busy} onClick={() => change({ password: '' }, 'Şifre kaldırıldı.')}>
@@ -356,37 +366,21 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
               <p className="tx-box__list">{t.message}</p>
             </section>
           ) : null}
-          <div className="tx-actions">
-            {confirming ? (
-              <>
-                <button type="button" className="tx-textbtn tx-textbtn--danger" disabled={busy} onClick={remove}>
-                  Evet, dosyaları da sil
-                </button>
-                <button type="button" className="tx-textbtn" onClick={() => setConfirming(false)}>
-                  Vazgeç
-                </button>
-              </>
-            ) : (
-              <button type="button" className="tx-textbtn" onClick={() => setConfirming(true)}>
-                Transferi sil
-              </button>
-            )}
-          </div>
         </div>
         <div className="tx-boxes__col">
           <section className="tx-box tx-box--two">
             <div>
-              <h3>Toplam indirme</h3>
+              <h3>İndirme</h3>
               <p className="tx-box__value">{t.downloads}</p>
             </div>
             <div>
-              <h3>Toplam önizleme</h3>
+              <h3>Önizleme</h3>
               <p className="tx-box__value">{t.previews}</p>
             </div>
           </section>
           {token ? (
             <section className="tx-box">
-              <h3>Önizleme</h3>
+              <h3>Dosyalara bakış</h3>
               <PreviewStrip base={base} files={t.files} lang="tr" onOpen={() => setPreview({ start: null })} />
             </section>
           ) : null}
@@ -395,13 +389,13 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
             <ul className="tx-files">
               {t.files.map((f) => (
                 <li key={f._key}>
-                  <span className="tx-files__name" title={f.name}>
+                  <span className="tx-files__name">
                     {token ? (
                       <button type="button" aria-label={`${f.name} dosyasını önizle`} onClick={() => setPreview({ start: f._key })}>
-                        {f.name}
+                        <FileName name={f.name} />
                       </button>
                     ) : (
-                      f.name
+                      <FileName name={f.name} />
                     )}
                   </span>
                   <span className="tx-files__size">{formatBytes(f.size)}</span>
@@ -417,6 +411,22 @@ function Detail({ transfer: t, showSender, onGone }: { transfer: TransferSummary
             </ul>
           </section>
         </div>
+      </div>
+      <div className="tx-actions tx-delete">
+        {confirming ? (
+          <>
+            <button type="button" className="tx-textbtn tx-textbtn--danger" disabled={busy} onClick={remove}>
+              Evet, dosyaları da sil
+            </button>
+            <button type="button" className="tx-textbtn" onClick={() => setConfirming(false)}>
+              Vazgeç
+            </button>
+          </>
+        ) : (
+          <button type="button" className="tx-textbtn" onClick={() => setConfirming(true)}>
+            Transferi sil
+          </button>
+        )}
       </div>
       {preview && token ? (
         <PreviewGallery token={token} title={t.title} files={t.files} lang="tr" start={preview.start} onClose={() => setPreview(null)} />

@@ -6,6 +6,7 @@ import { formatBytes, type TransferFile } from '@/lib/transfer/shared';
 
 import { DownloadAll } from './[token]/DownloadAll';
 import { countPreviewAction } from './actions';
+import { FileName } from './FileName';
 
 export type PreviewFile = Pick<TransferFile, '_key' | 'name' | 'size' | 'mime'>;
 
@@ -44,15 +45,33 @@ const inViewer = (f: PreviewFile) =>
 /** Google's picture of a file, or its extension when there is none. */
 export function Thumb({ base, file, size = 'thumb', alt = '' }: { base: string; file: PreviewFile; size?: 'thumb' | 'large'; alt?: string }) {
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const image = useRef<HTMLImageElement>(null);
+  // A big picture is painted a moment after it has loaded.
+  const shown = (img: HTMLImageElement) => void img.decode().then(() => setReady(true), () => setReady(true));
   // It may have failed before React attached onError.
   useEffect(() => {
-    if (image.current?.complete && image.current.naturalWidth === 0) setFailed(true);
+    if (!image.current?.complete) return;
+    if (image.current.naturalWidth === 0) setFailed(true);
+    else shown(image.current);
   }, []);
-  if (failed) return <span className="tx-thumb tx-thumb--none">{extension(file.name) || '?'}</span>;
   return (
-    // eslint-disable-next-line @next/next/no-img-element -- private, per-link route: the image optimizer cannot send the visitor's cookie.
-    <img ref={image} className="tx-thumb" src={`${base}/${file._key}?view=${size}`} alt={alt} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    <span className="tx-thumb">
+      {/* Also while the picture is on its way: Google can take a few seconds. */}
+      {ready ? null : <span className="tx-thumb__type">{extension(file.name) || '?'}</span>}
+      {failed ? null : (
+        // eslint-disable-next-line @next/next/no-img-element -- private, per-link route: the image optimizer cannot send the visitor's cookie.
+        <img
+          ref={image}
+          src={`${base}/${file._key}?view=${size}`}
+          alt={alt}
+          loading="lazy"
+          decoding="async"
+          onLoad={(e) => shown(e.currentTarget)}
+          onError={() => setFailed(true)}
+        />
+      )}
+    </span>
   );
 }
 
@@ -121,7 +140,7 @@ export function PreviewGallery({
       onClose={onClose}
       onCancel={(e) => {
         // Escape first leaves the single file, then the gallery.
-        if (!current) return;
+        if (!current || count === 1) return;
         e.preventDefault();
         setIndex(-1);
       }}
@@ -129,15 +148,15 @@ export function PreviewGallery({
       {current ? (
         <div className="tx-view">
           <div className="tx-view__bar">
-            <button type="button" className="tx-close" onClick={() => setIndex(-1)}>
-              <span className="tx-x" aria-hidden="true" />
-              {t.back}
+            <button type="button" className="tx-close" onClick={() => (count === 1 ? dialog.current?.close() : setIndex(-1))}>
+              {count === 1 ? <span className="tx-x" aria-hidden="true" /> : <Arrow d="M12 4 6 10l6 6" />}
+              <span className="tx-close__text">{count === 1 ? t.close : t.back}</span>
             </button>
             <p className="tx-view__name">
-              {current.name}
-              <span>{formatBytes(current.size, lang)}</span>
+              <FileName name={current.name} />
+              <span className="tx-files__size">{formatBytes(current.size, lang)}</span>
             </p>
-            <a className="tx-textbtn" href={`${base}/${current._key}`} rel="nofollow" aria-label={t.get(current.name)}>
+            <a className="btn-editorial btn-editorial--primary tx-submit" href={`${base}/${current._key}`} rel="nofollow" aria-label={t.get(current.name)}>
               {t.download}
             </a>
           </div>
@@ -197,9 +216,7 @@ export function PreviewGallery({
                   <Thumb base={base} file={f} />
                 </button>
                 <p>
-                  <span className="tx-files__name" title={f.name}>
-                    {f.name}
-                  </span>
+                  <FileName name={f.name} />
                   <span className="tx-files__size">{formatBytes(f.size, lang)}</span>
                 </p>
               </li>

@@ -8,6 +8,7 @@
   --tx-r-sm: 10px;
   --tx-rail: 0rem;
   --tx-w: 21rem;
+  --tx-h: 41rem;
   --tx-photo: 34svh;
   /* The site header's frosted glass; surfaces that carry forms and lists are denser. */
   --tx-blur: blur(20px) saturate(1.4);
@@ -134,11 +135,21 @@
   color: rgb(var(--c-fg));
   transition: color var(--duration-ui) ease, background var(--duration-ui) ease;
 }
+.tx-square--text {
+  width: auto;
+  padding-inline: 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
 .tx-square:hover,
-.tx-chip--button:hover,
-.tx-chip--button[aria-expanded='true'] {
+.tx-chip--button:hover {
   background: rgb(var(--c-fg));
   color: rgb(var(--c-bg));
+}
+.tx-chip--button[aria-expanded='true'] {
+  background: rgb(var(--c-fg) / 0.12);
+  color: rgb(var(--c-fg));
 }
 .tx-rail {
   display: none;
@@ -189,7 +200,9 @@
   .tx:has(.tx-rail) :is(.tx__logo, .tx__logout) {
     display: none;
   }
+  /* Starts after the rail: it lies above it and would take the clicks on its logo. */
   .tx:has(.tx-rail) .tx__bar {
+    left: 5.5rem;
     justify-content: flex-end;
   }
   .tx__panel {
@@ -325,11 +338,13 @@
   .tx-form {
     width: var(--tx-w);
   }
-  .tx-body {
-    padding: 1.5rem;
-  }
+  .tx-body,
   .tx-scroll {
     padding: 1.25rem;
+  }
+  /* As tall as the form, so the card stays put from step to step. */
+  .tx-body.tx-body--state {
+    min-height: min(var(--tx-h), 100svh - 10.5rem);
   }
   .tx-body,
   .tx-scroll {
@@ -338,7 +353,7 @@
     overscroll-behavior: contain;
   }
   .tx-foot {
-    padding: 0.85rem;
+    padding: 1rem 1.25rem 1.25rem;
   }
 }
 
@@ -366,7 +381,8 @@
 @media (min-width: 768px) {
   .tx-card {
     grid-template: minmax(0, 1fr) auto / var(--tx-w) auto;
-    height: 32rem;
+    flex: none;
+    height: var(--tx-h);
     max-height: calc(100svh - 10.5rem);
   }
   .tx-card__main {
@@ -376,7 +392,6 @@
   }
   .tx-card .tx-scroll {
     flex: 1;
-    padding: 0.85rem;
   }
   .tx-options {
     display: block;
@@ -395,7 +410,7 @@
   .tx-options__inner {
     width: 19rem;
     height: 100%;
-    padding: 1.5rem;
+    padding: 1.25rem;
     overflow-y: auto;
   }
 }
@@ -436,14 +451,16 @@
 }
 .tx-foot__row {
   display: grid;
-  grid-template-columns: 1fr 52px;
+  grid-template-columns: 8.25rem minmax(0, 1fr);
   gap: 0.5rem;
 }
 .tx-more {
-  position: relative;
-  display: flex;
-  align-items: center;
   height: 52px;
+  padding-inline: 0.5rem;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   border: 1px solid rgb(var(--c-fg) / 0.34);
   border-radius: var(--tx-r-sm);
 }
@@ -467,7 +484,9 @@
   transition: border-color var(--duration-ui) ease;
 }
 .tx-foot .tx-select > button {
+  gap: 0.5rem;
   height: 52px;
+  padding-inline: 0.75rem;
 }
 .tx-select > button:hover,
 .tx-select > button[aria-expanded='true'] {
@@ -532,29 +551,6 @@
 .tx-select__list li[aria-selected='true'] {
   font-weight: 600;
 }
-.tx-more {
-  justify-content: center;
-}
-.tx-more span,
-.tx-more span::before,
-.tx-more span::after {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-}
-.tx-more span {
-  position: relative;
-}
-.tx-more span::before,
-.tx-more span::after {
-  content: '';
-  position: absolute;
-  left: -7px;
-}
-.tx-more span::after {
-  left: 7px;
-}
 .tx-more:hover,
 .tx-more[aria-expanded='true'] {
   border-color: rgb(var(--c-fg));
@@ -567,6 +563,14 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.4rem;
+}
+.tx-drop[data-empty] {
+  flex: 1;
+}
+@media (hover: none) {
+  .tx-mouse {
+    display: none;
+  }
 }
 .tx-drop button {
   display: grid;
@@ -632,9 +636,24 @@
   font-size: 0.9375rem;
 }
 .tx-files__name {
+  min-width: 0;
+}
+.tx-name {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+}
+.tx-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.tx-strong {
+  font-weight: 600;
+  color: rgb(var(--c-fg));
+}
+/* Closes the card at its foot when there is room to spare. */
+.tx-end {
+  margin-top: auto;
 }
 .tx-files__size {
   font-size: var(--text-ui);
@@ -707,7 +726,7 @@
 }
 .tx-side .tx-scroll {
   flex: 1;
-  gap: 1.75rem;
+  gap: 1.25rem;
 }
 .tx-side .tx-title {
   font-size: 1.625rem;
@@ -715,10 +734,17 @@
 }
 .tx-side .tx-files li {
   grid-template-columns: minmax(0, 1fr) 44px;
-  padding-block: 0.75rem;
+  padding-block: 0.5rem;
 }
 .tx-side .tx-files li:last-child {
   border-bottom: 0;
+}
+.tx-side .tx-sum {
+  margin-top: 0.5rem;
+}
+.tx-side .tx-get {
+  margin-right: -0.875rem;
+  justify-self: end;
 }
 .tx-files__full {
   display: block;
@@ -732,9 +758,24 @@
   border-radius: 0;
 }
 @media (max-width: 767px) {
-  .tx:has(.tx__panel--center) {
+  .tx:has(.tx-card) {
     --tx-photo: 24svh;
   }
+  .tx:has(.tx-form--get) {
+    --tx-photo: 8.5rem;
+  }
+  /* Little text: the photograph carries the page. */
+  .tx:has(.tx__panel--center .tx-body) {
+    --tx-photo: 52svh;
+  }
+  .tx-card {
+    display: flex;
+    flex-direction: column;
+  }
+  .tx-card .tx-foot {
+    margin-top: auto;
+  }
+  .tx-card .tx-foot,
   /* The download button stays in reach however long the list is. */
   .tx-side .tx-foot {
     position: sticky;
@@ -750,6 +791,10 @@
   .tx-form--get {
     width: 30rem;
   }
+  .tx__panel--center .tx-body {
+    width: 30rem;
+    padding: 1.75rem;
+  }
   .tx-side .tx-scroll {
     padding: 1.75rem;
   }
@@ -763,7 +808,7 @@
     flex: none;
     width: min(60rem, 100vw - 6rem);
     /* Fixed, so the card does not grow while the pictures load. */
-    height: min(34rem, 100svh - 10.5rem);
+    height: min(36rem, 100svh - 10.5rem);
   }
   .tx-form--get > .tx-strip {
     grid-auto-columns: auto;
@@ -788,6 +833,10 @@
   font-size: 0.9375rem;
   color: rgb(var(--c-fg) / var(--opacity-muted));
 }
+.tx-body h1.heading-lg {
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
 .tx-body h1:focus-visible {
   outline: none;
 }
@@ -809,10 +858,32 @@
   background: rgb(var(--c-fg) / 0.88);
 }
 .tx .contact-field {
-  gap: 0.15rem;
+  gap: 0.4rem;
 }
+/* Boxed like the search field, the link and the drop-downs, not underlined as on the site. */
 .tx .contact-input {
-  padding-block: 0.6rem;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgb(var(--c-fg) / 0.34);
+  border-radius: var(--tx-r-sm);
+}
+.tx .contact-input:is(:hover, :focus) {
+  border-color: rgb(var(--c-fg));
+}
+.tx .contact-input:focus {
+  box-shadow: inset 0 0 0 1px rgb(var(--c-fg));
+}
+.tx .contact-input[aria-invalid='true'] {
+  border-color: rgb(248 113 113);
+  box-shadow: none;
+}
+[data-theme='light'] .tx .contact-input[aria-invalid='true'] {
+  border-color: rgb(185 28 28);
+}
+/* iOS zooms into anything smaller. */
+@media (max-width: 767px) {
+  .tx :is(.contact-input, .tx-search input, .tx-copy input) {
+    font-size: 1rem;
+  }
 }
 .tx-textbtn {
   display: inline-flex;
@@ -998,7 +1069,7 @@
 .tx-rows button {
   position: relative;
   display: grid;
-  gap: 0.3rem;
+  gap: 0.25rem;
   width: 100%;
   padding: 1rem 2.75rem 1rem 1.1rem;
   border: 1px solid rgb(var(--c-fg) / 0.12);
@@ -1027,9 +1098,6 @@
   white-space: nowrap;
 }
 .tx-rows__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.15rem 1rem;
   font-size: var(--text-ui);
   color: rgb(var(--c-fg) / var(--opacity-subtle));
 }
@@ -1131,12 +1199,14 @@
   gap: 0 1.25rem;
 }
 .tx-files__name button {
-  display: block;
+  display: grid;
+  align-items: center;
   width: 100%;
   min-height: 44px;
-  overflow: hidden;
   text-align: left;
-  text-overflow: ellipsis;
+}
+.tx-delete {
+  margin-top: 1rem;
 }
 .tx-files__name button:hover {
   text-decoration: underline;
@@ -1156,7 +1226,7 @@
     padding-inline: clamp(2rem, 3vw, 3.75rem);
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1800px) {
   .tx-boxes {
     grid-template-columns: 1fr 1fr;
   }
@@ -1164,17 +1234,31 @@
 
 /* ── Preview ── */
 .tx-thumb {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
+  overflow: hidden;
   background: rgb(var(--c-fg) / 0.1);
+}
+.tx-thumb img {
+  position: relative;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
 }
-.tx-thumb--none {
+.tx-thumb__type {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
   font-size: 0.9375rem;
   font-weight: 600;
+}
+/* Above the "Önizle" label. */
+.tx-strip .tx-thumb__type {
+  place-items: start;
+  padding: 0.75rem;
 }
 .tx-strip {
   position: relative;
@@ -1197,10 +1281,11 @@
   bottom: 0.6rem;
   padding: 0.45rem 1rem;
   border-radius: var(--tx-r-sm);
-  background: #fff;
-  color: #0a0a0a;
+  background: var(--tx-glass);
+  backdrop-filter: var(--tx-blur);
+  color: rgb(var(--c-fg));
   font-size: 0.875rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 /* Always dark, like a light table for the pictures. */
 .tx-gallery {
@@ -1238,13 +1323,13 @@
   width: min(100%, 16rem);
 }
 .tx-wall {
-  columns: 21rem;
-  column-gap: 0.5rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  gap: 1.25rem;
   list-style: none;
 }
 .tx-wall li {
-  margin-bottom: 0.75rem;
-  break-inside: avoid;
+  min-width: 0;
 }
 .tx-wall button {
   display: block;
@@ -1257,10 +1342,13 @@
 }
 .tx-wall .tx-thumb {
   height: auto;
-  min-height: 8rem;
+  aspect-ratio: 4 / 3;
 }
-.tx-wall .tx-thumb--none {
-  height: 14rem;
+/* The whole picture: this is where a client judges it. */
+.tx-wall .tx-thumb img {
+  object-fit: contain;
+}
+.tx-wall .tx-thumb__type {
   font-size: 1.5rem;
 }
 .tx-wall p {
@@ -1276,28 +1364,30 @@
   height: 100%;
 }
 .tx-view__bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, auto) 1fr;
   align-items: center;
-  justify-content: space-between;
   gap: 1rem;
   padding: 0.5rem 1.25rem;
 }
-.tx-view__bar > :not(.tx-view__name) {
-  flex: none;
+.tx-view__bar .tx-close {
+  justify-self: start;
 }
-.tx-view__bar .tx-textbtn {
-  align-self: center;
+.tx-view__bar .tx-submit {
+  justify-self: end;
+  width: auto;
+  min-height: 44px;
+  padding-block: 0;
 }
 .tx-view__name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
   min-width: 0;
-  overflow: hidden;
   font-size: 0.9375rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.tx-view__name span {
-  margin-left: 0.75rem;
-  color: rgb(var(--c-fg) / var(--opacity-muted));
+.tx-view__name .tx-files__size {
+  flex: none;
 }
 .tx-view__stage {
   display: grid;
@@ -1335,8 +1425,24 @@
 }
 
 @media (max-width: 767px) {
-  .tx-view__name span {
+  .tx-view__bar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .tx-view__name {
+    justify-content: center;
+  }
+  .tx-view__name .tx-files__size {
     display: none;
+  }
+  .tx-view__bar .tx-close__text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tx-view__bar .tx-close {
+    min-width: 44px;
   }
 }
 
