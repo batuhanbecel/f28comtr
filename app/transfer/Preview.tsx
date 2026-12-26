@@ -22,7 +22,6 @@ const COPY = {
     files: (n: number) => `${n} dosya`,
     none: 'Bu dosyanın önizlemesi yok ya da henüz hazırlanıyor. İndirerek açabilirsiniz.',
     all: 'Tümünü indir',
-    drive: 'Google Drive’da aç',
     started: 'İndirme başladı. Tarayıcı sorarsa birden fazla dosyaya izin verin.',
   },
   en: {
@@ -37,7 +36,6 @@ const COPY = {
     files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
     none: 'This file has no preview, or it is still being prepared. Download it to open it.',
     all: 'Download all',
-    drive: 'Open in Google Drive',
     started: 'Download started. If the browser asks, allow multiple files.',
   },
 } as const;
@@ -149,7 +147,14 @@ export function PreviewGallery({
           </div>
           <div className="tx-view__stage">
             {inViewer(current) ? (
-              <iframe key={current._key} src={`${base}/${current._key}?view=embed`} title={current.name} allow="autoplay; fullscreen" />
+              // No allow-popups: the viewer's own "open in a new window" button would lead to Google Drive.
+              <iframe
+                key={current._key}
+                src={`${base}/${current._key}?view=embed`}
+                title={current.name}
+                sandbox="allow-scripts allow-same-origin"
+                allow="autoplay; fullscreen"
+              />
             ) : (
               <Large key={current._key} base={base} file={current} none={t.none} />
             )}
@@ -184,8 +189,7 @@ export function PreviewGallery({
             <div className="tx-gallery__get">
               <DownloadAll
                 urls={files.map((f) => `${base}/${f._key}`)}
-                folder={`${base}/folder`}
-                copy={{ all: t.all, one: t.download, drive: t.drive, started: t.started }}
+                copy={{ all: t.all, one: t.download, started: t.started }}
               />
             </div>
           </header>

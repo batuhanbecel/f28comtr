@@ -2,14 +2,14 @@ import { cookies } from 'next/headers';
 import { after } from 'next/server';
 
 import { getAdminUser } from '@/lib/admin/auth';
-import { driveDownloadUrl, driveFolderUrl, drivePreviewUrl, thumbnail } from '@/lib/transfer/drive';
+import { driveDownloadUrl, drivePreviewUrl, thumbnail } from '@/lib/transfer/drive';
 import { isTransferToken } from '@/lib/transfer/shared';
 import { countUse, isTransferTeam, isUnlocked, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
 
 /**
  * Download gate: checks the link, its expiry and password, counts, then
  * redirects to Google so the bytes never pass through Vercel.
- * `file` is a file key, or "folder" for the whole Drive folder.
+ * `file` is a file key. The Drive folder itself is never handed out: clients should not land in Google Drive.
  * `?view=thumb|large` answers with Google's picture of the file instead, `?view=embed` with its viewer.
  */
 
@@ -39,8 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       headers: { ...HEADERS, 'Content-Type': image.headers.get('content-type') ?? 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' },
     });
   }
-  const location = file === 'folder' ? driveFolderUrl(doc.folderId) : driveId ? driveDownloadUrl(driveId) : null;
-  if (!location) return new Response('Not found', { status: 404, headers: HEADERS });
+  if (!driveId) return new Response('Not found', { status: 404, headers: HEADERS });
   if (!team) after(() => countUse(doc._id, 'downloads').catch((e) => console.error('[transfer] count failed', e instanceof Error ? e.message : 'unknown')));
-  return new Response(null, { status: 302, headers: { ...HEADERS, Location: location } });
+  return new Response(null, { status: 302, headers: { ...HEADERS, Location: driveDownloadUrl(driveId) } });
 }

@@ -27,8 +27,8 @@ async function backdrop(): Promise<TransferImage[]> {
     .map((w) => ({ src: w.imageSrc, alt: [w.artistName, w.workTitle].filter(Boolean).join(' · ') }));
 }
 
-/** Full-screen photograph with one solid card over it: the frame of every transfer page. `rail` is the team's left bar. */
-export async function TransferShell({ lang, rail, bar, children }: { lang: 'tr' | 'en'; rail?: ReactNode; bar?: ReactNode; children: ReactNode }) {
+/** Full-screen photograph with one solid card over it: the frame of every transfer page. `rail` is the team's left bar; `centered` puts the card in the middle (what clients see). */
+export async function TransferShell({ lang, rail, bar, centered = false, children }: { lang: 'tr' | 'en'; rail?: ReactNode; bar?: ReactNode; centered?: boolean; children: ReactNode }) {
   const [slides, contact] = await Promise.all([backdrop(), getContactInfo(lang)]);
   const newTab = lang === 'tr' ? '(yeni sekmede açılır)' : '(opens in a new tab)';
   const links = (
@@ -57,7 +57,7 @@ export async function TransferShell({ lang, rail, bar, children }: { lang: 'tr' 
           {bar ? <div className="tx__tools">{bar}</div> : null}
         </header>
         {rail}
-        <section className="tx__panel">{children}</section>
+        <section className={centered ? 'tx__panel tx__panel--center' : 'tx__panel'}>{children}</section>
       </Backdrop>
     </main>
   );
