@@ -337,7 +337,8 @@ export async function changeOwnPassword(
   }
   const safeId = assertPrivateId(actor.id, 'admin.user.');
   const doc = await adminClient().fetch<UserDoc | null>(AUTH_QUERY, { id: safeId });
-  if (!doc || !isUserRole(doc.role) || !doc.passwordHash) return { ok: false, error: 'Kullanıcı bulunamadı.' };
+  if (!doc || !isUserRole(doc.role)) return { ok: false, error: 'Kullanıcı bulunamadı.' };
+  if (!doc.passwordHash) return { ok: false, error: 'Bu hesabın şifresi yok, Google ile giriliyor. Şifre için yöneticinize başvurun.' };
 
   if (!(await verifyPassword(current, doc.passwordHash))) {
     await sleep(FAILURE_DELAY_MS);

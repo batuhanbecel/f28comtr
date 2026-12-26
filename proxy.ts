@@ -16,8 +16,14 @@ import { TRANSFER_SURFACE_HEADER, transferRoute } from '@/lib/transfer/shared';
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
 
-/** Admin pages reachable without a session: sign-in (incl. the two-factor step) and the password reset flow. */
-const PUBLIC_ADMIN_PATHS = new Set(['/admin/login', '/admin/forgot', '/admin/reset']);
+/** Admin pages reachable without a session: sign-in (incl. Google and the two-factor step) and the password reset flow. */
+const PUBLIC_ADMIN_PATHS = new Set([
+  '/admin/login',
+  '/admin/forgot',
+  '/admin/reset',
+  '/admin/api/google',
+  '/admin/api/google/callback',
+]);
 
 /**
  * /admin gate. First line of defence only — every admin page loader, server
