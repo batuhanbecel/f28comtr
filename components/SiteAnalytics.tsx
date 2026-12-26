@@ -3,10 +3,11 @@
 import { Analytics } from '@vercel/analytics/react';
 import { SpeedInsights } from '@vercel/speed-insights/next';
 
-/** Client preview links (/preview/<token>) carry a bearer token: never record their paths. */
+/** Client preview and transfer links carry a bearer token: never record their paths. */
 export function isPreviewLinkUrl(url: string): boolean {
   try {
-    return new URL(url, 'https://x.invalid').pathname.startsWith('/preview/');
+    const { pathname } = new URL(url, 'https://x.invalid');
+    return pathname.startsWith('/preview/') || pathname.startsWith('/transfer/');
   } catch {
     return false;
   }

@@ -119,6 +119,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Araçlar',
   },
   {
+    index: '18',
+    label: 'Transfer',
+    href: '/transfer',
+    hint: 'Müşteriye büyük dosya gönder',
+    cap: 'transfer.send',
+    group: 'Araçlar',
+  },
+  {
     index: '15',
     label: 'Etkinlik',
     href: '/admin/activity',

@@ -138,6 +138,8 @@ describe('session v2', () => {
 describe('safeAdminNext', () => {
   it('keeps same-site admin paths only', () => {
     expect(safeAdminNext('/admin/users?x=1')).toBe('/admin/users?x=1');
+    expect(safeAdminNext('/transfer')).toBe('/transfer');
+    expect(safeAdminNext('/transfer/x')).toBe('/admin');
     expect(safeAdminNext('//evil.com/admin')).toBe('/admin');
     expect(safeAdminNext('/admin/login')).toBe('/admin');
     expect(safeAdminNext('https://evil.com')).toBe('/admin');

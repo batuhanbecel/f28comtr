@@ -22,7 +22,7 @@ import { resetUserPasswordAction, setUserDisabledAction } from './actions';
 import { TempPasswordPanel } from './TempPasswordPanel';
 import { useListState } from '../../_ui/useListState';
 
-type Tab = 'all' | 'admin' | 'editor' | 'author' | 'disabled';
+type Tab = 'all' | 'admin' | 'editor' | 'author' | 'sender' | 'disabled';
 
 interface Row {
   id: string;
@@ -41,6 +41,7 @@ const TAB_LABELS: Record<Tab, string> = {
   admin: 'Yönetici',
   editor: 'Editör',
   author: 'Yazar',
+  sender: 'Gönderici',
   disabled: 'Devre dışı',
 };
 
@@ -64,7 +65,7 @@ export function UsersList({ users, ownerName }: { users: UserRow[]; ownerName: s
   const tab: Tab = (Object.keys(TAB_LABELS) as Tab[]).includes(list.status) ? list.status : 'all';
 
   const counts = useMemo(() => {
-    const c: Record<Tab, number> = { all: users.length + 1, admin: 0, editor: 0, author: 0, disabled: 0 };
+    const c: Record<Tab, number> = { all: users.length + 1, admin: 0, editor: 0, author: 0, sender: 0, disabled: 0 };
     for (const u of users) {
       c[u.role] += 1;
       if (u.disabled) c.disabled += 1;

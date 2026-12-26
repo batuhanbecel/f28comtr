@@ -39,6 +39,7 @@ export const ROLE_HINTS: Record<AdminUserRole, string> = {
   admin: 'her şey + kullanıcılar',
   editor: 'tüm içerik, yayın, çöp, mesajlar',
   author: 'taslak hazırlar, yayınlayamaz',
+  sender: 'yalnızca dosya transferi gönderir, içeriği göremez',
 };
 
 export type UserState = 'active' | 'disabled' | 'locked';

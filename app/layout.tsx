@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { Inter, Geist, Geist_Mono } from "next/font/google";
 import { ViewTransition } from "@/lib/ViewTransition";
 import { translations } from "@/lib/translations";
@@ -15,6 +15,7 @@ import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
 import { SanityVisualEditing } from "@/components/SanityVisualEditing";
 import { parseLang, parseTheme } from "@/lib/prefs";
 import { getSiteUrl } from "@/lib/siteUrl";
+import { TRANSFER_SURFACE_HEADER } from "@/lib/transfer/shared";
 import { SITE_NAME } from "@/lib/seo";
 import { getSiteContact, getPhotographers } from "@/lib/cms";
 import { getOrganizationStructuredData, getWebsiteStructuredData, jsonLdString } from "@/lib/structuredData";
@@ -93,6 +94,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cookieStore = await cookies();
+  // Set by proxy.ts: on transfer.f28.com.tr the browser path is "/" or "/<token>", so usePathname can't tell.
+  const isTransfer = (await headers()).get(TRANSFER_SURFACE_HEADER) === "1";
   const initialLang = parseLang(cookieStore.get("f28_lang")?.value);
   const initialTheme = parseTheme(cookieStore.get("f28_theme")?.value);
   const siteUrl = getSiteUrl();
@@ -139,13 +142,21 @@ export default async function RootLayout({
               <a href="#main-content" className="skip-link">
                 {translations[initialLang].a11y.skipToContent}
               </a>
-              <SiteHeader photographers={navPhotographers} lang={initialLang} />
-              <SiteChrome />
+              {isTransfer ? null : (
+                <>
+                  <SiteHeader photographers={navPhotographers} lang={initialLang} />
+                  <SiteChrome />
+                </>
+              )}
               <div id="main-content" tabIndex={-1} className="outline-none">
                 <ViewTransition>{children}</ViewTransition>
               </div>
-              <SiteAnalytics />
-              <ServiceWorkerRegister />
+              {isTransfer ? null : (
+                <>
+                  <SiteAnalytics />
+                  <ServiceWorkerRegister />
+                </>
+              )}
               <SanityVisualEditing />
             </SmoothScrollProvider>
           </LanguageProvider>

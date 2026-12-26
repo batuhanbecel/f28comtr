@@ -21,6 +21,7 @@ const AUTHOR: Capability[] = [
   'media.edit',
   'revisions.view',
   'revisions.restore',
+  'transfer.send',
 ];
 const EDITOR_ONLY: Capability[] = [
   'content.publish',
@@ -52,6 +53,7 @@ const ADMIN_ONLY: Capability[] = [
   'cache.purge',
   'backup.export',
   'messages.export',
+  'transfer.manage',
 ];
 const OWNER_ONLY: Capability[] = ['backup.full'];
 
@@ -60,12 +62,13 @@ const EXPECTED: Record<AdminRole, Set<Capability>> = {
   admin: new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY]),
   editor: new Set([...AUTHOR, ...EDITOR_ONLY]),
   author: new Set(AUTHOR),
+  sender: new Set(['transfer.send']),
 };
 
 describe('capability matrix', () => {
-  it('covers all 35 capabilities exactly once', () => {
-    expect(ALL_CAPABILITIES).toHaveLength(35);
-    expect(new Set(ALL_CAPABILITIES).size).toBe(35);
+  it('covers all 37 capabilities exactly once', () => {
+    expect(ALL_CAPABILITIES).toHaveLength(37);
+    expect(new Set(ALL_CAPABILITIES).size).toBe(37);
     expect(new Set([...AUTHOR, ...EDITOR_ONLY, ...ADMIN_ONLY, ...OWNER_ONLY])).toEqual(new Set(ALL_CAPABILITIES));
   });
 
@@ -139,9 +142,10 @@ describe('canManageUser', () => {
   });
 
   it('assignable roles', () => {
-    expect(assignableRoles('owner')).toEqual(['admin', 'editor', 'author']);
-    expect(assignableRoles('admin')).toEqual(['editor', 'author']);
+    expect(assignableRoles('owner')).toEqual(['admin', 'editor', 'author', 'sender']);
+    expect(assignableRoles('admin')).toEqual(['editor', 'author', 'sender']);
     expect(assignableRoles('editor')).toEqual([]);
     expect(assignableRoles('author')).toEqual([]);
+    expect(assignableRoles('sender')).toEqual([]);
   });
 });

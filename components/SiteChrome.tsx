@@ -7,7 +7,7 @@ import { BackgroundPreloader } from '@/components/BackgroundPreloader';
 
 export function SiteChrome() {
   const pathname = usePathname();
-  if (pathname.startsWith('/admin') || pathname.startsWith('/studio')) return null;
+  if (pathname.startsWith('/admin') || pathname.startsWith('/studio') || pathname.startsWith('/transfer')) return null;
   return (
     <>
       <PageLoader />

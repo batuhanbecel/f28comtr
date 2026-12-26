@@ -101,7 +101,9 @@ export type ActivityAction =
   | 'media_replace'
   | 'two_factor_enable'
   | 'two_factor_disable'
-  | 'two_factor_reset';
+  | 'two_factor_reset'
+  | 'transfer_send'
+  | 'transfer_delete';
 
 export interface ActivityEntry {
   _key: string;
@@ -154,6 +156,8 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   two_factor_enable: 'İki adımlı doğrulamayı açtı',
   two_factor_disable: 'İki adımlı doğrulamayı kapattı',
   two_factor_reset: 'İki adımlı doğrulamayı sıfırladı',
+  transfer_send: 'Dosya gönderdi',
+  transfer_delete: 'Transferi sildi',
 };
 
 export type ListStatus = 'all' | 'published' | 'draft' | 'scheduled' | 'trash';

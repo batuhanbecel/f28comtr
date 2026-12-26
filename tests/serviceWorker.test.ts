@@ -13,7 +13,7 @@ describe('public/sw.js', () => {
   });
 
   it('never caches the panel, APIs, bundles or client preview links', () => {
-    for (const prefix of ["'/admin'", "'/api/'", "'/_next/'", "'/preview/'"]) expect(source).toContain(prefix);
+    for (const prefix of ["'/admin'", "'/api/'", "'/_next/'", "'/preview/'", "'/transfer'"]) expect(source).toContain(prefix);
   });
 
   it('is registered with the current cache version', () => {
