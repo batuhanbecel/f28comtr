@@ -226,6 +226,31 @@ export async function thumbnail(fileId: string, size: number): Promise<Response 
   return image.ok && image.headers.get('content-type')?.startsWith('image/') ? image : null;
 }
 
+/** The whole file, for making a picture of it here. */
+export async function readFile(fileId: string): Promise<Buffer> {
+  const res = await request(`${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`, {}, PART_TIMEOUT_MS);
+  return Buffer.from(await res.arrayBuffer());
+}
+
+/** A picture saved earlier with `savePreview`, or null. */
+export async function savedPreview(fileId: string): Promise<Buffer | null> {
+  const q = `appProperties has { key='previewOf' and value=${quote(fileId)} } and trashed = false`;
+  const params = new URLSearchParams({ q, fields: 'files(id)', pageSize: '1', supportsAllDrives: 'true', includeItemsFromAllDrives: 'true' });
+  const id = (await json<{ files?: { id: string }[] }>(await request(`${API}?${params}`))).files?.[0]?.id;
+  return id ? readFile(id) : null;
+}
+
+/** Keeps our own picture of a file in the same folder, so it goes when the transfer goes. */
+export async function savePreview(fileId: string, jpeg: Buffer): Promise<void> {
+  const { parents } = await json<{ parents?: string[] }>(await request(`${API}/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=parents`));
+  if (!parents?.length) return;
+  const form = new FormData();
+  const meta = { name: 'onizleme.jpg', mimeType: 'image/jpeg', parents, appProperties: { previewOf: fileId } };
+  form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }));
+  form.append('file', new Blob([new Uint8Array(jpeg)], { type: 'image/jpeg' }));
+  await request(`${UPLOAD_PREFIX}uploadType=multipart&supportsAllDrives=true&fields=id`, { method: 'POST', body: form });
+}
+
 /** Bytes used and available in the connected account; `limit` is null on unlimited plans. */
 export async function storageUsage(): Promise<{ used: number; limit: number | null }> {
   const res = await request('https://www.googleapis.com/drive/v3/about?fields=storageQuota(usage,limit)');

@@ -1,6 +1,6 @@
 import { createOgImage } from '@/lib/createOgImage';
 import { composeCover } from '@/lib/transfer/cover';
-import { thumbnail } from '@/lib/transfer/drive';
+import { filePicture } from '@/lib/transfer/picture';
 import { resolveTransfer } from '@/lib/transfer/store';
 
 /**
@@ -11,6 +11,7 @@ import { resolveTransfer } from '@/lib/transfer/store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 const MAX_PICTURES = 4;
 /** Some files have no picture, so a few more are asked for. */
@@ -21,14 +22,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ tok
   const doc = await resolveTransfer(token);
   if (doc && !doc.passwordHash) {
     const found = await Promise.all(
-      doc.files.slice(0, MAX_TRIED).map(async ({ driveId }) => {
-        try {
-          const res = driveId ? await thumbnail(driveId, 1200) : null;
-          return res ? Buffer.from(await res.arrayBuffer()) : null;
-        } catch {
-          return null;
-        }
-      }),
+      doc.files.slice(0, MAX_TRIED).map(async (file) => (await filePicture(file, 1200))?.data ?? null),
     );
     const pictures = found.filter((p) => p !== null).slice(0, MAX_PICTURES);
     const image = pictures.length > 0 ? await composeCover(pictures).catch(() => null) : null;

@@ -1,12 +1,14 @@
 'use server';
 
 import { cookies, headers } from 'next/headers';
+import { after } from 'next/server';
 
 import { assertCan, getAdminUser, requireAdmin } from '@/lib/admin/auth';
 import type { ActionResult } from '@/lib/admin/types';
 import { checkRateLimit } from '@/lib/rateLimit';
 import { DriveError, type UploadState } from '@/lib/transfer/drive';
 import { mailTransfer } from '@/lib/transfer/mail';
+import { prepareLargePictures } from '@/lib/transfer/picture';
 import { sanitizeTransferChange, sanitizeTransferInput, transferLink } from '@/lib/transfer/shared';
 import {
   checkTransferPassword,
@@ -76,6 +78,7 @@ export async function finishTransferAction(id: string): Promise<ActionResult<{ l
   try {
     assertCan(user, 'transfer.send');
     const { doc, token } = await finishTransfer(id, user);
+    after(() => prepareLargePictures(doc.files));
     const link = transferLink(token, await pageOrigin());
     const mailFailed = doc.recipients.length > 0 ? await mailTransfer(doc, link) : [];
     return { ok: true, data: { link, expiresAt: doc.expiresAt, mailFailed } };

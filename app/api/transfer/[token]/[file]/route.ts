@@ -2,7 +2,8 @@ import { cookies } from 'next/headers';
 import { after } from 'next/server';
 
 import { getAdminUser } from '@/lib/admin/auth';
-import { driveDownloadUrl, drivePreviewUrl, readPart, thumbnail } from '@/lib/transfer/drive';
+import { driveDownloadUrl, drivePreviewUrl, readPart } from '@/lib/transfer/drive';
+import { filePicture } from '@/lib/transfer/picture';
 import { isTransferToken, zipPartRange } from '@/lib/transfer/shared';
 import { countUse, isTransferTeam, isUnlocked, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
 
@@ -11,7 +12,7 @@ import { countUse, isTransferTeam, isUnlocked, resolveTransfer, unlockCookieName
  * redirects to Google so the bytes do not pass through Vercel.
  * Exception: `?part=first|next` with a Range is a piece of the browser-made zip (zipDownload.ts), read through the Drive API.
  * `file` is a file key. The Drive folder itself is never handed out: clients should not land in Google Drive.
- * `?view=thumb|large` answers with Google's picture of the file instead, `?view=embed` with its viewer.
+ * `?view=thumb|large` answers with a picture of the file instead (picture.ts), `?view=embed` with its viewer.
  */
 
 export const runtime = 'nodejs';
@@ -37,10 +38,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   if (view) {
     if (!driveId) return new Response('Not found', { status: 404, headers: HEADERS });
     if (view === 'embed') return new Response(null, { status: 302, headers: { ...HEADERS, Location: drivePreviewUrl(driveId) } });
-    const image = await thumbnail(driveId, view === 'large' ? 2000 : 800).catch(() => null);
+    const image = await filePicture(entry, view === 'large' ? 2000 : 800);
     if (!image) return new Response('No preview', { status: 404, headers: HEADERS });
-    return new Response(image.body, {
-      headers: { ...HEADERS, 'Content-Type': image.headers.get('content-type') ?? 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' },
+    return new Response(new Uint8Array(image.data), {
+      headers: { ...HEADERS, 'Content-Type': image.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' },
     });
   }
   if (!entry || !driveId) return new Response('Not found', { status: 404, headers: HEADERS });
