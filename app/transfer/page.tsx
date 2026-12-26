@@ -17,6 +17,8 @@ import { TransferShell } from './TransferShell';
 import { TransfersPanel } from './TransfersPanel';
 
 export const dynamic = 'force-dynamic';
+/** Finishing a transfer also prepares pictures of very large files, after the answer. */
+export const maxDuration = 300;
 export const metadata: Metadata = {
   title: 'Transfer',
   description: 'f/2.8 dosya transferi',
