@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 
 import { listActivity } from '@/lib/admin/activity';
 import { requireAdmin } from '@/lib/admin/auth';
@@ -201,6 +202,9 @@ export default async function AdminDashboardPage() {
   const user = await requireAdmin();
   const allowed = (cap: Capability) => can(user.role, cap);
   const canOpen = (type: string) => allowed(editCapabilityFor(type));
+
+  // The overview is about site content; a send-only employee has none of it.
+  if (!allowed('content.edit')) redirect(user.mustChangePassword ? '/admin/profile?zorunlu=1' : '/transfer');
 
   if (!hasWriteToken()) {
     return (

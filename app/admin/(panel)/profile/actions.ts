@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { requireAdmin } from '@/lib/admin/auth';
+import type { AdminUserRole } from '@/lib/admin/permissions';
 import { ADMIN_COOKIE, createSessionToken } from '@/lib/admin/session';
 import {
   beginTwoFactorSetup,
@@ -18,7 +19,7 @@ export type ProfileResult = { ok: true } | { ok: false; error: string };
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen hata.');
 
 /** Same cookie flags as the login action. */
-async function setSessionCookie(p: { sub: string; role: 'admin' | 'editor' | 'author'; tv: number }): Promise<void> {
+async function setSessionCookie(p: { sub: string; role: AdminUserRole; tv: number }): Promise<void> {
   const { token, expires } = await createSessionToken(p);
   (await cookies()).set(ADMIN_COOKIE, token, {
     httpOnly: true,

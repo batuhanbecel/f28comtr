@@ -14,6 +14,7 @@ import { refreshDueTokens } from './socialAccounts';
 import { purgeOrphanVideos } from './socialBlob';
 import { purgeShareLinks } from './share';
 import { purgeExpiredTrash } from './trashCore';
+import { purgeTransfers } from '@/lib/transfer/store';
 
 /**
  * Housekeeping. `/api/admin-cron` (Vercel cron, Bearer CRON_SECRET) runs every
@@ -70,6 +71,7 @@ export async function runAllJobs(now: Date): Promise<Record<string, number | str
     ['shares', async () => void (result.shares = await purgeShareLinks(now))],
     ['locks', async () => void (result.locks = await purgeStaleLocks(now))],
     ['reviews', async () => void (result.reviews = await purgeStaleReviews())],
+    ['transfers', async () => void (result.transfers = await purgeTransfers(now))],
   ];
   for (const [name, job] of jobs) {
     try {

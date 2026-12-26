@@ -81,7 +81,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     index: '10',
     label: 'Site Görselleri',
     href: '/admin/assets',
-    hint: 'Logolar, kapaklar, site geneli görseller',
+    hint: 'Logolar, kapaklar, transfer arka planı',
     cap: 'assets.edit',
     group: 'Site',
   },
@@ -128,6 +128,14 @@ export const ADMIN_NAV: AdminNavItem[] = [
   },
   {
     index: '16',
+    label: 'Transfer',
+    href: '/transfer',
+    hint: 'Müşteriye büyük dosya gönder',
+    cap: 'transfer.send',
+    group: 'Araçlar',
+  },
+  {
+    index: '17',
     label: 'Etkinlik',
     href: '/admin/activity',
     hint: 'Kim, ne zaman, ne yaptı',
@@ -135,7 +143,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Yönetim',
   },
   {
-    index: '17',
+    index: '18',
     label: 'Kullanıcılar',
     href: '/admin/users',
     hint: 'Panel kullanıcıları ve rolleri',
@@ -143,7 +151,7 @@ export const ADMIN_NAV: AdminNavItem[] = [
     group: 'Yönetim',
   },
   {
-    index: '18',
+    index: '19',
     label: 'Site Sağlığı',
     href: '/admin/health',
     hint: 'Ayarlar, eksik çeviriler, yedek, önbelleği yenile',

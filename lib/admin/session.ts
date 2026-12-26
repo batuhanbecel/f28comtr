@@ -202,7 +202,7 @@ export async function ownerFingerprint(): Promise<string> {
 }
 
 /**
- * `?next=` after login: only a same-site /admin path (never the login page,
+ * `?next=` after login: only a same-site /admin path or /transfer (never the login page,
  * a protocol-relative URL or a backslash trick). Anything else → /admin.
  */
 export function safeAdminNext(next: string | null | undefined): string {
@@ -213,6 +213,8 @@ export function safeAdminNext(next: string | null | undefined): string {
     const url = new URL(next, base);
     if (url.origin !== base) return '/admin';
     const path = url.pathname;
+    // The send page signs in through the panel (transfer.f28.com.tr).
+    if (path === '/transfer') return path;
     if (path !== '/admin' && !path.startsWith('/admin/')) return '/admin';
     if (path === '/admin/login' || path.startsWith('/admin/login/') || path.startsWith('/admin/api/')) return '/admin';
     return `${path}${url.search}`;

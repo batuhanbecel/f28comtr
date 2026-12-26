@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 
 import { getAiWork } from '@/lib/admin/aiWorks';
 import { listArtistOptions } from '@/lib/admin/artists';
-import { requireAdmin } from '@/lib/admin/auth';
+import { requireCapability } from '@/lib/admin/auth';
 import { isContentDocId } from '@/lib/admin/docs';
 import { getWorkSeoRaw } from '@/lib/admin/workSeo';
 import { aiWorkSeoToForm } from '@/lib/admin/workSeo.shared';
@@ -11,7 +11,7 @@ import { aiWorkSeoToForm } from '@/lib/admin/workSeo.shared';
 import { AiWorkEditor } from '../AiWorkEditor';
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  await requireAdmin();
+  await requireCapability('content.edit');
   const { id } = await params;
   if (!isContentDocId(id)) return { title: 'AI iş' };
   const data = await getAiWork(id);
@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 export default async function AiWorkEditPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  await requireCapability('content.edit');
   const { id } = await params;
   if (!isContentDocId(id)) notFound();
   const [data, artists, seo] = await Promise.all([getAiWork(id), listArtistOptions(), getWorkSeoRaw(id, 'aiWork')]);

@@ -186,7 +186,7 @@ export const FIELD_LABELS: Record<string, Record<string, string>> = {
   },
   productionProject: { photographers: 'Fotoğrafçılar', retouchers: 'Rötuşçular' },
   seoOverride: { pageKey: 'Sayfa', tr: 'Türkçe SEO', en: 'İngilizce SEO' },
-  siteAssets: { landingImages: 'Açılış görselleri', logos: 'Logolar' },
+  siteAssets: { landingImages: 'Açılış görselleri', logos: 'Logolar', transferImages: 'Transfer arka planı' },
   homeV2PageCopy: { aiSceneItems: 'AI sahnesi görselleri', selectedWorks: 'Öne çıkan işler' },
   productionPageCopy: { selectedWorks: 'Seçili işler' },
 };

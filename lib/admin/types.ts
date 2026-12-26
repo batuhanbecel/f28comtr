@@ -109,7 +109,10 @@ export type ActivityAction =
   | 'social_delete'
   | 'social_account_add'
   | 'social_account_token'
-  | 'social_account_remove';
+  | 'social_account_remove'
+  | 'transfer_send'
+  | 'transfer_update'
+  | 'transfer_delete';
 
 export interface ActivityEntry {
   _key: string;
@@ -170,6 +173,9 @@ export const ACTIVITY_LABELS: Record<ActivityAction, string> = {
   social_account_add: 'Instagram hesabı bağladı',
   social_account_token: 'Instagram anahtarını yeniledi',
   social_account_remove: 'Instagram hesabını kaldırdı',
+  transfer_send: 'Dosya gönderdi',
+  transfer_update: 'Transferi düzenledi',
+  transfer_delete: 'Transferi sildi',
 };
 
 export type ListStatus = 'all' | 'published' | 'draft' | 'scheduled' | 'trash';

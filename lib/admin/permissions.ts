@@ -4,7 +4,7 @@
  * the client only uses this to hide what a role cannot do.
  */
 
-export type AdminRole = 'owner' | 'admin' | 'editor' | 'author';
+export type AdminRole = 'owner' | 'admin' | 'editor' | 'author' | 'sender';
 
 /** Roles stored on adminUser documents (the owner is virtual, id `owner`). */
 export type AdminUserRole = Exclude<AdminRole, 'owner'>;
@@ -14,10 +14,11 @@ export const ROLE_LABELS: Record<AdminRole, string> = {
   admin: 'Yönetici',
   editor: 'Editör',
   author: 'Yazar',
+  sender: 'Gönderici',
 };
 
-export const ADMIN_ROLES: readonly AdminRole[] = ['owner', 'admin', 'editor', 'author'];
-export const USER_ROLES: readonly AdminUserRole[] = ['admin', 'editor', 'author'];
+export const ADMIN_ROLES: readonly AdminRole[] = ['owner', 'admin', 'editor', 'author', 'sender'];
+export const USER_ROLES: readonly AdminUserRole[] = ['admin', 'editor', 'author', 'sender'];
 
 /** Id of the virtual env-password owner. */
 export const OWNER_ID = 'owner';
@@ -61,10 +62,16 @@ export type Capability =
   | 'social.view'
   | 'social.edit'
   | 'social.publish'
-  | 'social.accounts';
+  | 'social.accounts'
+  | 'transfer.send'
+  | 'transfer.manage';
 
-/** Every role (author and up). `revisions.restore` writes the draft only. */
+/** Employees who only send files (/transfer): no content, no media, no dashboard. */
+const SENDER_CAPS: readonly Capability[] = ['transfer.send'];
+
+/** Author and up. `revisions.restore` writes the draft only. */
 const AUTHOR_CAPS: readonly Capability[] = [
+  ...SENDER_CAPS,
   'content.edit',
   'content.create',
   'media.view',
@@ -113,6 +120,7 @@ const ADMIN_CAPS: readonly Capability[] = [
   'backup.export',
   'messages.export',
   'social.accounts',
+  'transfer.manage',
 ];
 
 /** Owner only: `backup.full` includes the private `admin.*` documents (password hashes, logs). */
@@ -125,6 +133,7 @@ const MATRIX: Record<AdminRole, ReadonlySet<Capability>> = {
   admin: new Set(ADMIN_CAPS),
   editor: new Set(EDITOR_CAPS),
   author: new Set(AUTHOR_CAPS),
+  sender: new Set(SENDER_CAPS),
 };
 
 export function isAdminRole(value: unknown): value is AdminRole {
@@ -155,7 +164,7 @@ interface Party {
 /**
  * May `actor` perform `action` on `target`? The owner can never be managed;
  * nobody changes their own role, disables or deletes themselves; only the
- * owner manages `admin`-role users; admins manage editors and authors.
+ * owner manages `admin`-role users; admins manage every other role.
  */
 export function canManageUser(actor: Party, target: Party, action: UserManageAction = 'edit'): boolean {
   if (target.role === 'owner' || target.id === OWNER_ID) return false;
@@ -167,7 +176,7 @@ export function canManageUser(actor: Party, target: Party, action: UserManageAct
 
 /** Roles `actor` may give to a user it creates or edits. */
 export function assignableRoles(actorRole: AdminRole): AdminUserRole[] {
-  if (actorRole === 'owner') return ['admin', 'editor', 'author'];
-  if (actorRole === 'admin') return ['editor', 'author'];
+  if (actorRole === 'owner') return ['admin', 'editor', 'author', 'sender'];
+  if (actorRole === 'admin') return ['editor', 'author', 'sender'];
   return [];
 }

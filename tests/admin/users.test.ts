@@ -77,7 +77,7 @@ const ids = {
 };
 
 function actor(role: AdminUser['role'], id?: string): AdminUser {
-  const resolved = id ?? (role === 'owner' ? 'owner' : ids[role as 'admin' | 'editor' | 'author']);
+  const resolved = id ?? (role === 'owner' ? 'owner' : ids[role as Exclude<typeof role, 'owner' | 'sender'>]);
   return { id: resolved, name: `${role}-kişi`, email: null, role, isOwner: role === 'owner', mustChangePassword: false };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ABOUT_PAGE_PROJECTION } from '@/lib/aboutPage.shared';
-import { getPageDoc, PAGE_DOCS, sanitizePageFields, type PageField } from '@/lib/admin/pageFields';
+import { getPageDoc, PAGE_DOCS, sanitizePageFields, SITE_ASSETS_FIELDS, type PageField } from '@/lib/admin/pageFields';
 import { aboutPageCopy } from '@/sanity/schemas/aboutPageCopy';
 
 const NAME_RE = /^[A-Za-z][A-Za-z0-9_]*$/;
@@ -66,5 +66,27 @@ describe('aboutPageCopy config', () => {
       description: null,
       stats: { projectsValue: '1200+', projectsLabel: { _type: 'localizedString', en: 'Projects' } },
     });
+  });
+});
+
+describe('transfer background images', () => {
+  const image = (n: number, alt?: string) => ({
+    _type: 'image',
+    _key: `k${n}`,
+    asset: { _type: 'reference', _ref: `image-${String(n).padStart(40, 'a')}-1600x900-jpg` },
+    ...(alt === undefined ? {} : { alt }),
+  });
+  const clean = (input: unknown) => sanitizePageFields(SITE_ASSETS_FIELDS, input) as Record<string, { _key: string; alt?: string }[] | null>;
+
+  it('keeps ten at most, in order, with their alt text', () => {
+    const { transferImages } = clean({ transferImages: Array.from({ length: 12 }, (_, i) => image(i, i === 0 ? '  Ada · Marka ' : '')) });
+    expect(transferImages?.map((i) => i._key)).toEqual(Array.from({ length: 10 }, (_, i) => `k${i}`));
+    expect(transferImages?.[0].alt).toBe('Ada · Marka');
+    expect(transferImages?.[1]).not.toHaveProperty('alt');
+  });
+
+  it('empties to null and leaves other lists without alt', () => {
+    expect(clean({ transferImages: [] }).transferImages).toBeNull();
+    expect(clean({ landingImages: [image(1, 'x')] }).landingImages?.[0]).not.toHaveProperty('alt');
   });
 });

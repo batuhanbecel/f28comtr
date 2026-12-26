@@ -11,6 +11,8 @@ import {
 } from '@/lib/admin/session';
 import { findRedirect } from '@/lib/redirects';
 import { isRedirectablePath } from '@/lib/redirects.shared';
+import { getSiteUrl } from '@/lib/siteUrl';
+import { TRANSFER_SURFACE_HEADER, transferRoute } from '@/lib/transfer/shared';
 
 const TRAILING_BACKSLASH = /(?:%5C|\\)+$/i;
 
@@ -89,9 +91,13 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     return NextResponse.redirect(clean, 308);
   }
 
+  // transfer.f28.com.tr: "/" and "/<token>" are transfer pages, the rest lives on the main site.
+  const transfer = transferRoute(request.headers.get('host'), pathname);
+  if (transfer.kind === 'away') return NextResponse.redirect(new URL(pathname, getSiteUrl()), 307);
+
   // Editor-managed redirects (/admin/redirects): GET/HEAD page requests only.
   // Cached for 60 s and fail-open — any problem just serves the page as usual.
-  if ((request.method === 'GET' || request.method === 'HEAD') && isRedirectablePath(pathname)) {
+  if (transfer.kind === 'none' && (request.method === 'GET' || request.method === 'HEAD') && isRedirectablePath(pathname)) {
     const hit = await findRedirect(pathname, request.nextUrl.search, request.nextUrl.origin, {
       waitUntil: event ? (promise) => event.waitUntil(promise) : undefined,
     });
@@ -109,7 +115,20 @@ export async function proxy(request: NextRequest, event?: NextFetchEvent) {
     request.cookies.delete(DRAFT_MODE_COOKIE);
     request.cookies.delete(PANEL_PREVIEW_COOKIE);
   }
-  const passThrough = () => (endPreview ? NextResponse.next({ request: { headers: request.headers } }) : NextResponse.next());
+  const passThrough = () => {
+    if (transfer.kind === 'page') {
+      const headers = new Headers(request.headers);
+      headers.set(TRANSFER_SURFACE_HEADER, '1');
+      const target = request.nextUrl.clone();
+      target.pathname = transfer.path;
+      const res = transfer.path === pathname ? NextResponse.next({ request: { headers } }) : NextResponse.rewrite(target, { request: { headers } });
+      res.headers.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+      // The path is a secret: never sent to Google or anywhere else. (`no-referrer` would also blank the Origin of form posts.)
+      res.headers.set('Referrer-Policy', 'same-origin');
+      return res;
+    }
+    return endPreview ? NextResponse.next({ request: { headers: request.headers } }) : NextResponse.next();
+  };
 
   const langParam = searchParams.get('lang');
   const langFromQuery = langParam === 'en' || langParam === 'tr' ? langParam : null;
