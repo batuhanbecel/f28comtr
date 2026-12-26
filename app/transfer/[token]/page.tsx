@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { cookies, headers } from 'next/headers';
 import { cache, Fragment } from 'react';
 
+import { getContactInfo } from '@/lib/cms';
 import { getServerLang } from '@/lib/serverLang';
 import { formatBytes, isForever } from '@/lib/transfer/shared';
 import { isUnlocked, pendingTransfer, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
@@ -18,14 +19,15 @@ const COPY = {
   tr: {
     other: 'English',
     otherLang: 'en',
-    from: (name: string) => `${name} size dosya gönderdi`,
+    from: (name: string) => `${name} (f/2.8) size dosya gönderdi`,
     files: (n: number) => `${n} dosya`,
-    until: (d: string) => `Son gün ${d}`,
+    until: (d: string) => `son gün ${d}`,
     download: (name: string) => `${name} dosyasını indir`,
     goneTitle: 'Bu bağlantı artık açık değil',
     gone: 'Transferin süresi dolmuş, silinmiş ya da adres eksik kopyalanmış olabilir. Gönderenden yeni bir bağlantı isteyin.',
     pendingTitle: 'Dosyalar yükleniyor',
     pending: 'Gönderen dosyaları hâlâ yüklüyor. Bu sayfayı açık bırakın; bitince dosyalar burada görünür.',
+    help: 'Yardım için:',
     lockedTitle: 'Dosyalar şifreli',
     locked: 'Şifreyi size bağlantıyı gönderen kişiden alabilirsiniz.',
     password: 'Şifre',
@@ -37,14 +39,15 @@ const COPY = {
   en: {
     other: 'Türkçe',
     otherLang: 'tr',
-    from: (name: string) => `${name} sent you files`,
+    from: (name: string) => `${name} (f/2.8) sent you files`,
     files: (n: number) => (n === 1 ? '1 file' : `${n} files`),
-    until: (d: string) => `Available until ${d}`,
+    until: (d: string) => `available until ${d}`,
     download: (name: string) => `Download ${name}`,
     goneTitle: 'This link is no longer open',
     gone: 'The transfer may have expired or been removed, or the address was copied incompletely. Ask the sender for a new link.',
     pendingTitle: 'Files are uploading',
     pending: 'The sender is still uploading. Leave this page open and the files will appear here when they are ready.',
+    help: 'Need help?',
     lockedTitle: 'These files are protected',
     locked: 'Ask the person who sent you the link for the password.',
     password: 'Password',
@@ -100,6 +103,19 @@ export default async function TransferDownloadPage({ params }: { params: Promise
     </a>
   );
 
+  /** The way to reach us on the pages without files. */
+  const help = async () => {
+    const { email } = await getContactInfo(lang);
+    return email ? (
+      <p className="tx-hint">
+        {t.help}{' '}
+        <a className="tx-textbtn" href={`mailto:${email}`}>
+          {email}
+        </a>
+      </p>
+    ) : null;
+  };
+
   if (!doc) {
     const pending = (await loadPending(token)) !== null;
     return (
@@ -108,6 +124,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
           <h1 className="heading-lg">{pending ? t.pendingTitle : t.goneTitle}</h1>
           <p className="tx-text">{pending ? t.pending : t.gone}</p>
           {pending ? <RefreshWhenReady /> : null}
+          {await help()}
         </div>
       </TransferShell>
     );
@@ -120,6 +137,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
           <h1 className="heading-lg">{t.lockedTitle}</h1>
           <p className="tx-text">{t.locked}</p>
           <UnlockForm token={token} copy={{ password: t.password, open: t.open, checking: t.checking, wrong: t.wrong, limited: t.limited }} />
+          {await help()}
         </div>
       </TransferShell>
     );
@@ -132,6 +150,8 @@ export default async function TransferDownloadPage({ params }: { params: Promise
     year: 'numeric',
   });
   const base = `/api/transfer/${token}`;
+  // One file named like the transfer: its name is the title, a list would only repeat it.
+  const single = doc.files.length === 1 && withoutExtension(doc.title) === withoutExtension(doc.files[0].name);
   return (
     <TransferShell lang={lang} bar={bar} centered>
       <div className="tx-form tx-form--get">
@@ -145,13 +165,14 @@ export default async function TransferDownloadPage({ params }: { params: Promise
           <div className="tx-scroll">
             <div>
               <p className="tx-kicker">{t.from(doc.createdBy.name)}</p>
-              <h1 className="heading-lg tx-title">{breakable(withoutExtension(doc.title))}</h1>
-            </div>
-            {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
-            <div>
+              <h1 className="heading-lg tx-title">{breakable(single ? doc.files[0].name : withoutExtension(doc.title))}</h1>
               <p className="tx-sum">
                 {t.files(doc.files.length)}, {formatBytes(doc.totalSize, lang)}
+                {isForever(doc.expiresAt) ? '' : `, ${t.until(until)}`}
               </p>
+            </div>
+            {doc.message ? <p className="tx-text tx-text--message">{doc.message}</p> : null}
+            {single ? null : (
               <ul className="tx-files">
                 {doc.files.map((f) => (
                   <li key={f._key}>
@@ -168,7 +189,7 @@ export default async function TransferDownloadPage({ params }: { params: Promise
                   </li>
                 ))}
               </ul>
-            </div>
+            )}
           </div>
           <div className="tx-foot">
             <DownloadAll
@@ -176,7 +197,6 @@ export default async function TransferDownloadPage({ params }: { params: Promise
               title={doc.title}
               lang={lang}
             />
-            {isForever(doc.expiresAt) ? null : <p className="tx-hint">{t.until(until)}</p>}
           </div>
         </div>
       </div>

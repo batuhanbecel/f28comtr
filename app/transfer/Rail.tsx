@@ -32,7 +32,7 @@ export function Rail({ home, showPanel, folded: initial }: { home: string; showP
   return (
     <aside className="tx-rail" data-folded={folded || undefined} aria-label="Transfer menüsü">
       <a href={home} className="tx-rail__logo" aria-label="f/2.8 ana sayfa">
-        <F28LogoMark height={26} aria-hidden />
+        <F28LogoMark className="h-10 w-auto" aria-hidden />
       </a>
       <nav className="tx-rail__nav" aria-label="Bölümler" inert={folded}>
         <Link href="/transfer" prefetch={false} aria-current="page">

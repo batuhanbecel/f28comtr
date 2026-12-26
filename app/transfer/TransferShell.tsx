@@ -4,7 +4,7 @@ import { F28LogoMark } from '@/components/F28LogoMark';
 import { getContactInfo, getSelectedWorks } from '@/lib/cms';
 import { sanityImageDimensions } from '@/lib/imageSizes';
 import { getTransferImagesFromSanity, type TransferImage } from '@/lib/sanity.siteAssets';
-import { getSiteUrl } from '@/lib/siteUrl';
+import { absoluteUrl, getSiteUrl } from '@/lib/siteUrl';
 
 import { Backdrop } from './Backdrop';
 import './transfer.css';
@@ -33,6 +33,10 @@ export async function TransferShell({ lang, rail, bar, centered = false, childre
   const newTab = lang === 'tr' ? '(yeni sekmede açılır)' : '(opens in a new tab)';
   const links = (
     <>
+      <a className="tx-square tx-square--text" href={absoluteUrl('/ai-powered/portfolio')} target="_blank" rel="noopener">
+        {lang === 'tr' ? 'AI Portföy' : 'AI Portfolio'}
+        <span className="sr-only"> {newTab}</span>
+      </a>
       <a className="tx-square" href={contact.instagram} target="_blank" rel="noopener noreferrer" aria-label={`Instagram ${newTab}`}>
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
           <rect x="2.75" y="2.75" width="14.5" height="14.5" rx="4" />
@@ -51,8 +55,9 @@ export async function TransferShell({ lang, rail, bar, centered = false, childre
     <main className="tx" lang={lang}>
       <Backdrop slides={slides} links={links}>
         <header className="tx__bar">
-          <a href={getSiteUrl()} className="tx__logo" aria-label="f/2.8">
-            <F28LogoMark height={30} aria-hidden />
+          <a href={getSiteUrl()} className="tx__logo" aria-label={lang === 'tr' ? 'f/2.8 ana sayfa' : 'f/2.8 home page'}>
+            {/* The size of the site header's logo. */}
+            <F28LogoMark className="h-8 md:h-10 w-auto" aria-hidden />
           </a>
           {bar ? <div className="tx__tools">{bar}</div> : null}
         </header>

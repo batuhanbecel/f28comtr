@@ -21,6 +21,7 @@ import { runPool, uploadFile } from '@/lib/transfer/upload';
 
 import { checkUploadAction, createTransferAction, deleteTransferAction, finishTransferAction, startUploadAction } from './actions';
 import { CopyLink } from './CopyLink';
+import { FileName } from './FileName';
 import { Select } from './Select';
 
 const PARALLEL = 3;
@@ -73,6 +74,7 @@ export function SendPanel() {
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [progress, setProgress] = useState({ sent: 0, left: '' });
 
   const fileInput = useRef<HTMLInputElement>(null);
@@ -167,13 +169,14 @@ export function SendPanel() {
       const result = unwrap(await finishTransferAction(current.id));
       if (signal.aborted) return;
       job.current = null;
+      setConfirming(false);
       setPhase({ kind: 'done', ...result, mailed: to.length - result.mailFailed.length });
       router.refresh();
     } catch (err) {
       if (signal.aborted) return;
       // Stop the other files too; a retry picks up the ones that are missing.
       controller.abort();
-      setPhase({ kind: 'sending', link: current.link, failed: err instanceof Error && !err.message.startsWith('upload ') ? err.message : 'Bağlantı koptu.' });
+      setPhase({ kind: 'sending', link: current.link, failed: err instanceof Error && !err.message.startsWith('upload ') ? err.message : 'İnternet bağlantısı kesildi.' });
     }
   }
 
@@ -215,6 +218,7 @@ export function SendPanel() {
     const id = job.current?.id;
     abort.current?.abort();
     job.current = null;
+    setConfirming(false);
     setPhase({ kind: 'form' });
     // Whatever stays behind is removed by the daily job.
     if (id) void deleteTransferAction(id).catch(() => undefined);
@@ -247,10 +251,10 @@ export function SendPanel() {
         {phase.failed ? (
           <>
             <p className="contact-form-error" role="alert">
-              {phase.failed} Yüklenen dosyalar duruyor; kaldığı yerden devam edebilirsiniz.
+              {phase.failed} Yüklenen dosyalar duruyor, kaldığınız yerden devam edebilirsiniz.
             </p>
             <EditorialButton variant="primary" className="tx-submit" onClick={() => job.current && void run(job.current)}>
-              Tekrar dene
+              Devam et
             </EditorialButton>
           </>
         ) : (
@@ -267,11 +271,27 @@ export function SendPanel() {
         )}
         <div className="tx-early">
           <CopyLink link={phase.link} compact />
-          <p className="tx-hint">Bağlantıyı şimdiden paylaşabilirsiniz. Dosyalar yükleme bitince açılır; iptal ederseniz bağlantı çalışmaz.</p>
+          <p className="tx-hint">
+            {phase.failed ? 'Alıcı dosyaları yükleme bitince görebilir.' : 'Bağlantıyı şimdiden paylaşabilirsiniz. Dosyalar yükleme bitince açılır.'}
+          </p>
         </div>
-        <button type="button" className="tx-textbtn" onClick={cancel}>
-          Transferi iptal et
-        </button>
+        <div className="tx-actions tx-end">
+          {confirming ? (
+            <>
+              <button type="button" className="tx-textbtn tx-textbtn--danger" onClick={cancel}>
+                Evet, iptal et
+              </button>
+              <button type="button" className="tx-textbtn" onClick={() => setConfirming(false)}>
+                Vazgeç
+              </button>
+              <p className="tx-hint">Yüklenen dosyalar silinir, bağlantı çalışmaz.</p>
+            </>
+          ) : (
+            <button type="button" className="tx-textbtn" onClick={() => setConfirming(true)}>
+              Transferi iptal et
+            </button>
+          )}
+        </div>
       </div>
     );
   }
@@ -283,6 +303,9 @@ export function SendPanel() {
           Dosyalar hazır
         </h1>
         <div className="tx-text">
+          <p className="tx-strong">
+            <FileName name={title.trim() || (files[0]?.name ?? '')} />
+          </p>
           <p>
             {files.length} dosya, {formatBytes(total)}.{' '}
             {isForever(phase.expiresAt) ? 'Bağlantı siz silene kadar açık.' : `Bağlantı ${day(phase.expiresAt)} gününe kadar açık.`}
@@ -295,13 +318,17 @@ export function SendPanel() {
           </p>
         ) : null}
         <CopyLink link={phase.link} />
-        <EditorialButton className="tx-submit" onClick={reset}>
+        <a className="tx-textbtn" href={phase.link} target="_blank" rel="noopener">
+          Alıcının gördüğü sayfayı aç
+        </a>
+        <EditorialButton className="tx-submit tx-end" onClick={reset}>
           Yeni dosya gönder
         </EditorialButton>
       </div>
     );
   }
 
+  const summary = `${mode === 'mail' ? 'E-posta' : 'Bağlantı'}, ${password ? 'şifreli' : 'şifresiz'}`;
   return (
     <form className="tx-card" onSubmit={submit} noValidate>
       <div className="tx-card__main">
@@ -327,16 +354,16 @@ export function SendPanel() {
               e.target.value = '';
             }}
           />
-          <div className="tx-drop" data-dragging={dragging || undefined}>
+          <div className="tx-drop" data-dragging={dragging || undefined} data-empty={files.length === 0 || undefined}>
             <button type="button" onClick={() => fileInput.current?.click()}>
               <span className="tx-plus" aria-hidden="true" />
-              {dragging ? 'Bırakın' : 'Dosya ekle'}
+              {dragging ? 'Buraya bırakın' : 'Dosya ekle'}
             </button>
             <button type="button" onClick={() => folderInput.current?.click()}>
               <svg width="26" height="22" viewBox="0 0 26 22" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
                 <path d="M2 19V3h7.5l2.5 3H24v13zM13 9.5v6M10 12.5h6" />
               </svg>
-              {dragging ? 'Ekleyelim' : 'Klasör ekle'}
+              {dragging ? 'Buraya bırakın' : 'Klasör ekle'}
             </button>
           </div>
 
@@ -348,16 +375,18 @@ export function SendPanel() {
               <ul className="tx-files">
                 {files.map((f, i) => (
                   <li key={`${f.name}-${f.file.size}-${f.file.lastModified}`}>
-                    <span className="tx-files__name" title={f.name}>
-                      {f.name}
-                    </span>
+                    <FileName name={f.name} />
                     <span className="tx-files__size">{formatBytes(f.file.size)}</span>
                     <button type="button" className="tx-x" aria-label={`${f.name} dosyasını çıkar`} onClick={() => setFiles(files.filter((_, j) => j !== i))} />
                   </li>
                 ))}
               </ul>
             </>
-          ) : null}
+          ) : (
+            <p className="tx-hint">
+              Başlamak için dosya ekleyin<span className="tx-mouse"> ya da sayfaya sürükleyip bırakın</span>.
+            </p>
+          )}
 
           {mode === 'mail' ? (
             <div className="contact-field">
@@ -381,7 +410,7 @@ export function SendPanel() {
           ) : null}
           <div className="contact-field">
             <label className="contact-label" htmlFor="tx-title">
-              Başlık
+              Başlık (isteğe bağlı)
             </label>
             <input id="tx-title" className="contact-input" value={title} maxLength={TRANSFER_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
           </div>
@@ -457,15 +486,15 @@ export function SendPanel() {
             className="tx-more"
             aria-expanded={options}
             aria-controls="tx-options"
-            aria-label="Seçenekler: e-posta, bağlantı, şifre"
+            aria-label={`Seçenekler: ${summary}`}
             title="Seçenekler"
             onClick={() => setOptions(!options)}
           >
-            <span aria-hidden="true" />
+            {summary}
           </button>
         </div>
         <EditorialButton type="submit" variant="primary" className="tx-submit" disabled={starting || files.length === 0} aria-busy={starting}>
-          {starting ? 'Hazırlanıyor' : mode === 'mail' ? 'Gönder' : 'Bağlantı al'}
+          {starting ? 'Hazırlanıyor' : mode === 'mail' ? 'Gönder' : 'Bağlantı oluştur'}
         </EditorialButton>
       </div>
     </form>
