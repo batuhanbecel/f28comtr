@@ -1,6 +1,5 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { logActivity, maskEmail } from '@/lib/admin/activity';
@@ -14,8 +13,9 @@ import {
   reserveOwnerCodeAttempt,
 } from '@/lib/admin/loginGuard';
 import { DUMMY_HASH, verifyPassword } from '@/lib/admin/password';
-import { isUserRole, OWNER_ID, type AdminRole } from '@/lib/admin/permissions';
-import { ADMIN_COOKIE, createSessionToken, isAdminConfigured, ownerFingerprint, safeAdminNext } from '@/lib/admin/session';
+import { isUserRole, OWNER_ID } from '@/lib/admin/permissions';
+import { isAdminConfigured, ownerFingerprint, safeAdminNext } from '@/lib/admin/session';
+import { startSession } from '@/lib/admin/sessionCookie';
 import {
   checkSecondFactor,
   clearPendingTwoFactor,
@@ -76,17 +76,6 @@ const lockActive = (iso: string | undefined, now: Date) => {
   const t = iso ? Date.parse(iso) : NaN;
   return Number.isFinite(t) && t > now.getTime();
 };
-
-async function startSession(p: { sub: string; role: AdminRole; tv: number; pw?: string }): Promise<void> {
-  const { token, expires } = await createSessionToken(p);
-  (await cookies()).set(ADMIN_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    path: '/',
-    expires,
-  });
-}
 
 /**
  * Atomic per-account failure counter shared by the password and the code

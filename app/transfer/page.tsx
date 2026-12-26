@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { cookies, headers } from 'next/headers';
 
 import { logoutAction } from '@/app/admin/_lib/actions';
 import { EditorialButton } from '@/components/EditorialButton';
 import { getAdminUser } from '@/lib/admin/auth';
+import { googleLoginHref, isGoogleLoginConfigured } from '@/lib/admin/googleLogin';
 import { can } from '@/lib/admin/permissions';
 import { isDriveConfigured, storageUsage } from '@/lib/transfer/drive';
 import { getSiteUrl } from '@/lib/siteUrl';
@@ -41,9 +43,21 @@ export default async function TransferPage() {
         <Notice
           title="Dosya gönder"
           action={
-            <EditorialButton href="/admin/login?next=/transfer" variant="primary" className="tx-submit">
-              Giriş yap
-            </EditorialButton>
+            isGoogleLoginConfigured() ? (
+              <>
+                {/* Straight to Google's account list. Not a <Link>: a prefetch would start a sign-in of its own. */}
+                <a href={googleLoginHref('/transfer')} className="btn-editorial btn-editorial--primary tx-submit">
+                  Google ile giriş yap
+                </a>
+                <Link href="/admin/login?next=/transfer" className="tx-textbtn">
+                  E-posta ve şifreyle gir
+                </Link>
+              </>
+            ) : (
+              <EditorialButton href="/admin/login?next=/transfer" variant="primary" className="tx-submit">
+                Giriş yap
+              </EditorialButton>
+            )
           }
         >
           <p>Dosya göndermek için f/2.8 hesabınızla giriş yapın.</p>

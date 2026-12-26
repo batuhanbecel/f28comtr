@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 
 import { hasAdminSession } from '@/lib/admin/auth';
+import { googleLoginHref, googleLoginMessage, isGoogleLoginConfigured } from '@/lib/admin/googleLogin';
 import { safeAdminNext } from '@/lib/admin/session';
 import { readPendingTwoFactor } from '@/lib/admin/twoFactor';
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: 'Giriş' };
 export default async function AdminLoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ next?: string | string[]; dogrulama?: string | string[]; sifre?: string | string[] }>;
+  searchParams: Promise<{ next?: string | string[]; dogrulama?: string | string[]; sifre?: string | string[]; google?: string | string[] }>;
 }) {
   const sp = await searchParams;
   const next = safeAdminNext(typeof sp.next === 'string' ? sp.next : null);
@@ -43,7 +44,7 @@ export default async function AdminLoginPage({
       ? 'Doğrulama süresi doldu. Yeniden giriş yapın.'
       : sp.sifre === 'yeni'
         ? 'Şifreniz değiştirildi. Yeni şifrenizle giriş yapın.'
-        : null;
+        : googleLoginMessage(sp.google);
 
   return (
     <main className="a-center">
@@ -57,6 +58,15 @@ export default async function AdminLoginPage({
           <p className="a-login-notice" role="status">
             {notice}
           </p>
+        ) : null}
+        {isGoogleLoginConfigured() ? (
+          <>
+            {/* Not a <Link>: a prefetch would start a sign-in of its own. */}
+            <a className="a-btn a-btn--primary a-btn--block" href={googleLoginHref(next)}>
+              Google ile giriş yap
+            </a>
+            <p className="a-fine">Şirket hesabınız yoksa e-posta ve şifreyle girin.</p>
+          </>
         ) : null}
         <LoginForm next={next} />
         <p className="a-fine">
