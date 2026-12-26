@@ -8,6 +8,7 @@
   --tx-r-sm: 10px;
   --tx-rail: 0rem;
   --tx-w: 21rem;
+  --tx-photo: 34svh;
   /* The site header's frosted glass; surfaces that carry forms and lists are denser. */
   --tx-blur: blur(20px) saturate(1.4);
   --tx-glass: rgb(var(--c-bg) / 0.72);
@@ -22,7 +23,7 @@
 .tx__media {
   position: relative;
   z-index: -1;
-  height: 34svh;
+  height: var(--tx-photo);
   overflow: hidden;
   background: rgb(20 20 20);
 }
@@ -82,7 +83,7 @@
 }
 .tx__corner {
   position: absolute;
-  top: calc(34svh - 3.5rem);
+  top: calc(var(--tx-photo) - 3.5rem);
   right: var(--tx-gutter);
   left: var(--tx-gutter);
   display: flex;
@@ -727,8 +728,19 @@
 }
 .tx-form--get > .tx-strip {
   flex: none;
-  height: 12rem;
+  height: 10rem;
   border-radius: 0;
+}
+@media (max-width: 767px) {
+  .tx:has(.tx__panel--center) {
+    --tx-photo: 24svh;
+  }
+  /* The download button stays in reach however long the list is. */
+  .tx-side .tx-foot {
+    position: sticky;
+    bottom: 0;
+    background: rgb(var(--c-bg));
+  }
 }
 @media (min-width: 768px) {
   .tx__panel--center {
@@ -748,8 +760,10 @@
 @media (min-width: 1024px) {
   .tx-form--get {
     flex-direction: row;
+    flex: none;
     width: min(60rem, 100vw - 6rem);
-    height: 34rem;
+    /* Fixed, so the card does not grow while the pictures load. */
+    height: min(34rem, 100svh - 10.5rem);
   }
   .tx-form--get > .tx-strip {
     grid-auto-columns: auto;
@@ -757,6 +771,13 @@
     grid-auto-flow: row;
     width: 50%;
     height: 100%;
+  }
+  /* Three or four pictures: two by two, the first of three across the top. */
+  .tx-form--get > .tx-strip:has(.tx-thumb:nth-child(3)) {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tx-form--get > .tx-strip .tx-thumb:first-child:nth-last-child(4) {
+    grid-column: 1 / -1;
   }
 }
 .tx-title {

@@ -12,6 +12,8 @@ export const UPLOAD_PREFIX = 'https://www.googleapis.com/upload/drive/v3/files?'
 const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const ROOT_NAME = 'F28 Transfer';
 const TIMEOUT_MS = 20_000;
+/** Covers the body too; stays under the route's maxDuration. */
+const PART_TIMEOUT_MS = 240_000;
 
 export class DriveError extends Error {
   constructor(
@@ -60,11 +62,11 @@ async function accessToken(): Promise<string> {
   return access.token;
 }
 
-async function request(url: string, init: RequestInit = {}): Promise<Response> {
+async function request(url: string, init: RequestInit = {}, timeout = TIMEOUT_MS): Promise<Response> {
   const headers = new Headers(init.headers);
   headers.set('Authorization', `Bearer ${await accessToken()}`);
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json; charset=UTF-8');
-  const res = await fetch(url, { ...init, headers, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+  const res = await fetch(url, { ...init, headers, cache: 'no-store', signal: AbortSignal.timeout(timeout) });
   if (res.ok) return res;
   if (res.status === 401) access = null;
   const body = (await res.json().catch(() => null)) as { error?: { errors?: { reason?: string }[] } } | null;
@@ -234,6 +236,21 @@ export async function storageUsage(): Promise<{ used: number; limit: number | nu
 /** Google's viewer for video, PDF and Office files. */
 export function drivePreviewUrl(fileId: string): string {
   return `https://drive.google.com/file/d/${encodeURIComponent(fileId)}/preview`;
+}
+
+/**
+ * Bytes `from`-`to` (inclusive) of a file, as a stream. For the zip only: Google refuses
+ * downloads read by a page's own script, so these go through our server in short parts.
+ */
+export async function readPart(fileId: string, from: number, to: number): Promise<Response> {
+  const res = await request(
+    `${API}/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
+    { headers: { Range: `bytes=${from}-${to}` } },
+    PART_TIMEOUT_MS,
+  );
+  if (res.status === 206) return res;
+  void res.body?.cancel();
+  throw new DriveError('Google Drive dosyanın istenen bölümünü vermedi.', 502);
 }
 
 /** Direct download. `confirm=t` skips Google's "too large to scan for viruses" page. */

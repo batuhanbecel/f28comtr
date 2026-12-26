@@ -62,7 +62,18 @@ function sign(input: string): Buffer {
  * again later while the dataset holds only its hash.
  */
 export function transferToken(id: string): string {
-  return sign(`transfer-link:${id}`).toString('base64url');
+  for (let n = 0; ; n++) {
+    const token = sign(`transfer-short:${n}:${id}`).toString('base64').replace(/[^A-Za-z0-9]/g, '').slice(0, 10);
+    if (isTransferToken(token)) return token;
+  }
+}
+
+/** Transfers from before the short links keep the address their recipients have. */
+const longToken = (id: string) => sign(`transfer-link:${id}`).toString('base64url');
+
+/** The token a transfer was stored with; null once a changed ADMIN_SESSION_SECRET derives others. */
+function linkToken(doc: Pick<TransferDoc, '_id' | 'tokenHash'>): string | null {
+  return [transferToken(doc._id), longToken(doc._id)].find((t) => hashToken(t) === doc.tokenHash) ?? null;
 }
 
 const hashToken = (token: string) => createHash('sha256').update(token, 'utf8').digest('hex');
@@ -134,7 +145,8 @@ export async function checkUpload(id: unknown, key: unknown, uri: string, actor:
 /** Verifies every file in Drive (never the browser's word), opens the folder link and starts the clock. */
 export async function finishTransfer(id: unknown, actor: Actor, now = new Date()): Promise<{ doc: TransferDoc; token: string }> {
   const doc = await loadOwn(id, actor);
-  const token = transferToken(doc._id);
+  const token = linkToken(doc);
+  if (!token) throw new Error('Bağlantı oluşturulamadı. Dosyaları yeniden gönderin.');
   if (doc.status === 'ready') return { doc, token };
 
   const uploaded = await listTransferFiles(doc.folderId);
@@ -196,12 +208,12 @@ export async function listTransfers(actor: Actor, origin: string | null, now = n
     { type: TRANSFER_DOC_TYPE, me: actor.id, all: can(actor.role, 'transfer.manage') },
   );
   return (rows ?? []).map((r) => {
-    const token = transferToken(r._id);
+    const token = linkToken(r);
     return {
       id: r._id,
       title: r.title,
-      // A changed ADMIN_SESSION_SECRET derives another token; the old link still works but can't be shown.
-      link: hashToken(token) === r.tokenHash ? transferLink(token, origin) : null,
+      // Without a token the old link still works but can't be shown.
+      link: token ? transferLink(token, origin) : null,
       message: r.message ?? '',
       recipients: r.recipients ?? [],
       files: r.files,

@@ -2,26 +2,29 @@ import { cookies } from 'next/headers';
 import { after } from 'next/server';
 
 import { getAdminUser } from '@/lib/admin/auth';
-import { driveDownloadUrl, drivePreviewUrl, thumbnail } from '@/lib/transfer/drive';
-import { isTransferToken } from '@/lib/transfer/shared';
+import { driveDownloadUrl, drivePreviewUrl, readPart, thumbnail } from '@/lib/transfer/drive';
+import { isTransferToken, zipPartRange } from '@/lib/transfer/shared';
 import { countUse, isTransferTeam, isUnlocked, resolveTransfer, unlockCookieName } from '@/lib/transfer/store';
 
 /**
  * Download gate: checks the link, its expiry and password, counts, then
- * redirects to Google so the bytes never pass through Vercel.
+ * redirects to Google so the bytes do not pass through Vercel.
+ * Exception: `?part=first|next` with a Range is a piece of the browser-made zip (zipDownload.ts), read through the Drive API.
  * `file` is a file key. The Drive folder itself is never handed out: clients should not land in Google Drive.
  * `?view=thumb|large` answers with Google's picture of the file instead, `?view=embed` with its viewer.
  */
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const maxDuration = 300;
 
 const HEADERS = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
 
 export async function GET(request: Request, { params }: { params: Promise<{ token: string; file: string }> }) {
   const { token, file } = await params;
   const doc = await resolveTransfer(token);
-  const view = new URL(request.url).searchParams.get('view');
+  const query = new URL(request.url).searchParams;
+  const view = query.get('view');
   const team = doc ? isTransferTeam(doc, await getAdminUser()) : false;
   // Expired or still locked: the transfer page explains it and shows the password form.
   if (!doc || !(team || isUnlocked(doc, (await cookies()).get(unlockCookieName(doc))?.value))) {
@@ -29,7 +32,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
     if (!isTransferToken(token)) return new Response('Not found', { status: 404, headers: HEADERS });
     return new Response(null, { status: 302, headers: { ...HEADERS, Location: `/transfer/${token}` } });
   }
-  const driveId = doc.files.find((f) => f._key === file)?.driveId;
+  const entry = doc.files.find((f) => f._key === file);
+  const driveId = entry?.driveId;
   if (view) {
     if (!driveId) return new Response('Not found', { status: 404, headers: HEADERS });
     if (view === 'embed') return new Response(null, { status: 302, headers: { ...HEADERS, Location: drivePreviewUrl(driveId) } });
@@ -39,7 +43,28 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
       headers: { ...HEADERS, 'Content-Type': image.headers.get('content-type') ?? 'image/jpeg', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=3600' },
     });
   }
-  if (!driveId) return new Response('Not found', { status: 404, headers: HEADERS });
-  if (!team) after(() => countUse(doc._id, 'downloads').catch((e) => console.error('[transfer] count failed', e instanceof Error ? e.message : 'unknown')));
+  if (!entry || !driveId) return new Response('Not found', { status: 404, headers: HEADERS });
+  const part = query.get('part');
+  const range = part ? zipPartRange(request.headers.get('range'), entry.size) : null;
+  if (part && !range) return new Response('Bad range', { status: 416, headers: HEADERS });
+  // A zip counts once, with its first part.
+  if (!team && part !== 'next') after(() => countUse(doc._id, 'downloads').catch((e) => console.error('[transfer] count failed', e instanceof Error ? e.message : 'unknown')));
+  if (range) {
+    const res = await readPart(driveId, range.from, range.to).catch((e) => {
+      console.error('[transfer] zip part failed', e instanceof Error ? e.message : 'unknown');
+      return null;
+    });
+    if (!res) return new Response('Upstream error', { status: 502, headers: HEADERS });
+    return new Response(res.body, {
+      status: 206,
+      headers: {
+        ...HEADERS,
+        'Content-Type': 'application/octet-stream',
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Length': String(range.to - range.from + 1),
+        'Content-Range': `bytes ${range.from}-${range.to}/${entry.size}`,
+      },
+    });
+  }
   return new Response(null, { status: 302, headers: { ...HEADERS, Location: driveDownloadUrl(driveId) } });
 }

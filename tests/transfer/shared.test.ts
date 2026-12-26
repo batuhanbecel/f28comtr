@@ -23,6 +23,10 @@ describe('transferRoute', () => {
     expect(transferRoute(HOST, `/${TOKEN}`)).toEqual({ kind: 'page', path: `/transfer/${TOKEN}` });
     expect(transferRoute(HOST, `/transfer/${TOKEN}`)).toEqual({ kind: 'page', path: `/transfer/${TOKEN}` });
   });
+  it('maps short links, never the ten-letter pages of the site', () => {
+    expect(transferRoute(HOST, '/aB3dEfGhIj')).toEqual({ kind: 'page', path: '/transfer/aB3dEfGhIj' });
+    expect(transferRoute(HOST, '/production')).toEqual({ kind: 'away' });
+  });
   it('sends other subdomain pages to the main site but keeps the API', () => {
     expect(transferRoute(HOST, '/about')).toEqual({ kind: 'away' });
     expect(transferRoute(HOST, '/portfolios')).toEqual({ kind: 'away' });
