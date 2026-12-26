@@ -78,8 +78,9 @@ beforeEach(() => {
 
 describe('sending', () => {
   it('a send-only employee creates a transfer; only hashes are stored', async () => {
-    const { id, keys } = await createTransfer({ ...input, password: 'gizli123' }, sender, NOW);
+    const { id, keys, token } = await createTransfer({ ...input, password: 'gizli123' }, sender, NOW);
     expect(keys).toEqual(['f0']);
+    expect(token).toBe(transferToken(id));
     const saved = db.create.mock.calls[0][0] as TransferDoc;
     expect(saved.tokenHash).toBe(createHash('sha256').update(transferToken(id)).digest('hex'));
     expect(JSON.stringify(saved)).not.toContain('gizli123');

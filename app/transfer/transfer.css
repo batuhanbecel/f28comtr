@@ -1079,6 +1079,9 @@
 .tx-copy button:hover {
   background: rgb(var(--c-fg) / 0.1);
 }
+.tx-early .tx-copy {
+  margin-block: 0 0.75rem;
+}
 .tx-copy :focus-visible {
   outline-offset: -3px;
 }

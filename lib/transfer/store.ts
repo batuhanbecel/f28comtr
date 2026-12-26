@@ -91,7 +91,7 @@ async function loadOwn(id: unknown, actor: Actor): Promise<TransferDoc> {
   return doc;
 }
 
-export async function createTransfer(input: TransferInput, actor: Actor, now = new Date()): Promise<{ id: string; keys: string[] }> {
+export async function createTransfer(input: TransferInput, actor: Actor, now = new Date()): Promise<{ id: string; keys: string[]; token: string }> {
   assertSender(actor);
   const id = `${TRANSFER_ID_PREFIX}${randomUUID()}`;
   const passwordHash = input.password ? await hashPassword(input.password) : undefined;
@@ -121,7 +121,8 @@ export async function createTransfer(input: TransferInput, actor: Actor, now = n
     await closeFolder(folderId).catch(() => undefined);
     throw err;
   }
-  return { id, keys: doc.files.map((f) => f._key) };
+  // The sender may pass the link on while the files are still uploading (pendingTransfer).
+  return { id, keys: doc.files.map((f) => f._key), token: transferToken(id) };
 }
 
 function fileOf(doc: TransferDoc, key: unknown): TransferFile {
@@ -238,6 +239,15 @@ export async function resolveTransfer(token: unknown, now = new Date()): Promise
   });
   if (!doc || !isTransferId(doc._id)) return null;
   return Date.parse(doc.expiresAt) > now.getTime() ? doc : null;
+}
+
+/** A link whose files are still uploading; null otherwise. The title stays empty behind a password. */
+export async function pendingTransfer(token: unknown): Promise<{ title: string } | null> {
+  if (!isTransferToken(token)) return null;
+  return adminClient().fetch<{ title: string } | null>(
+    `*[_type == $type && tokenHash == $hash && status == "uploading"][0]{"title": select(defined(passwordHash) => "", title)}`,
+    { type: TRANSFER_DOC_TYPE, hash: hashToken(token) },
+  );
 }
 
 export async function countUse(id: string, field: 'downloads' | 'previews'): Promise<void> {
