@@ -4,8 +4,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import { requireAdmin } from '@/lib/admin/auth';
-import type { AdminUserRole } from '@/lib/admin/permissions';
-import { ADMIN_COOKIE, createSessionToken } from '@/lib/admin/session';
+import { ADMIN_COOKIE } from '@/lib/admin/session';
+import { startSession } from '@/lib/admin/sessionCookie';
 import {
   beginTwoFactorSetup,
   confirmTwoFactorSetup,
@@ -17,18 +17,6 @@ import { changeOwnPassword, revokeSessions, updateOwnName } from '@/lib/admin/us
 export type ProfileResult = { ok: true } | { ok: false; error: string };
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Beklenmeyen hata.');
-
-/** Same cookie flags as the login action. */
-async function setSessionCookie(p: { sub: string; role: AdminUserRole; tv: number }): Promise<void> {
-  const { token, expires } = await createSessionToken(p);
-  (await cookies()).set(ADMIN_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
-    path: '/',
-    expires,
-  });
-}
 
 export async function updateProfileNameAction(name: unknown): Promise<ProfileResult & { name?: string }> {
   const user = await requireAdmin();
@@ -53,7 +41,7 @@ export async function changePasswordAction(input: {
   try {
     const res = await changeOwnPassword(user, input?.current, input?.next, input?.confirm);
     if (!res.ok) return res;
-    await setSessionCookie({ sub: res.sub, role: res.role, tv: res.tokenVersion });
+    await startSession({ sub: res.sub, role: res.role, tv: res.tokenVersion });
     return { ok: true };
   } catch (e) {
     return { ok: false, error: message(e) };

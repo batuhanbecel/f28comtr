@@ -17,9 +17,8 @@ export const dynamic = 'force-dynamic';
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /**
- * The session cookie is SameSite=Strict, and a redirect from here would still
- * count as coming from Google: the browser would hold the cookie back and the
- * next page would look signed out. A page of our own that moves on does not.
+ * A page of our own that moves on, not a redirect: requests in a redirect chain
+ * from Google count as coming from there, and Strict cookies (the 2FA step's) are held back.
  */
 function moveOn(path: string): NextResponse {
   const to = escapeHtml(path);

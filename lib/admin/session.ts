@@ -9,7 +9,11 @@
 import { isAdminRole, type AdminRole } from './permissions';
 
 export { ADMIN_COOKIE, ADMIN_THEME_COOKIE } from './constants';
-export const SESSION_TTL_SECONDS = 12 * 60 * 60;
+/** Users stay signed in for 30 days: every request re-checks them, so disabling one or raising tokenVersion ends it at once. */
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** The owner's shared password opens everything: 12 hours. */
+export const OWNER_SESSION_TTL_SECONDS = 12 * 60 * 60;
+const sessionTtl = (role: AdminRole) => (role === 'owner' ? OWNER_SESSION_TTL_SECONDS : SESSION_TTL_SECONDS);
 const MIN_SECRET_LENGTH = 32;
 const MIN_PASSWORD_LENGTH = 16;
 /** Clock skew tolerated for "issued in the future". */
@@ -94,7 +98,7 @@ export async function createSessionToken(
     throw new Error('Invalid session subject');
   }
   const iat = Math.floor(now / 1000);
-  const exp = iat + SESSION_TTL_SECONDS;
+  const exp = iat + sessionTtl(p.role);
   const payload: SessionPayload = { v: 2, sub: p.sub, role: p.role, tv: p.tv, ...(p.pw ? { pw: p.pw } : {}), iat, exp };
   const body = toBase64Url(encoder.encode(JSON.stringify(payload)));
   const signature = toBase64Url(await hmacDigest(config.secret, body));
@@ -133,7 +137,7 @@ export async function verifySessionToken(token: string | undefined | null, now =
     const nowSec = Math.floor(now / 1000);
     if (iat > nowSec + MAX_SKEW_SECONDS) return null;
     if (exp <= nowSec) return null;
-    if (exp - iat > SESSION_TTL_SECONDS) return null;
+    if (exp - iat > sessionTtl(role)) return null;
     return { v: 2, sub: sub as string, role, tv, ...(typeof pw === 'string' ? { pw } : {}), iat, exp };
   } catch {
     return null;

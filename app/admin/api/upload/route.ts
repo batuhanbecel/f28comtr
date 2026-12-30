@@ -15,7 +15,7 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
 
-/** Same-origin check: the Origin header must name this host (CSRF guard on top of SameSite=Strict). */
+/** Same-origin check: the Origin header must name this host (CSRF guard on top of SameSite=Lax). */
 function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
   if (!origin) return false;

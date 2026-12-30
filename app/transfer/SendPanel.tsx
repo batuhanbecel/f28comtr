@@ -79,6 +79,7 @@ export function SendPanel() {
 
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const job = useRef<Job | null>(null);
   const abort = useRef<AbortController | null>(null);
@@ -333,7 +334,7 @@ export function SendPanel() {
     <form className="tx-card" onSubmit={submit} noValidate>
       <div className="tx-card__main">
         <div className="tx-scroll">
-          <h1 className="sr-only">Dosya gönder</h1>
+          <h1 className={files.length === 0 ? 'heading-lg tx-phone-title' : 'sr-only'}>Dosya gönder</h1>
           <input
             ref={fileInput}
             type="file"
@@ -430,7 +431,7 @@ export function SendPanel() {
         </div>
       </div>
 
-      <div className="tx-options" id="tx-options" data-open={options || undefined} inert={!options}>
+      <div ref={panel} className="tx-options" id="tx-options" data-open={options || undefined} inert={!options}>
         <div className="tx-options__inner">
           <fieldset className="tx-mode">
             <legend className="sr-only">Gönderim şekli</legend>
@@ -488,7 +489,11 @@ export function SendPanel() {
             aria-controls="tx-options"
             aria-label={`Seçenekler: ${summary}`}
             title="Seçenekler"
-            onClick={() => setOptions(!options)}
+            onClick={() => {
+              setOptions(!options);
+              // On phones they open above the button, possibly out of view.
+              if (!options && window.matchMedia('(max-width: 767px)').matches) requestAnimationFrame(() => panel.current?.scrollIntoView({ block: 'end' }));
+            }}
           >
             {summary}
           </button>

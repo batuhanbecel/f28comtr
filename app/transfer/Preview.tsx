@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { formatBytes, type TransferFile } from '@/lib/transfer/shared';
 
 import { DownloadAll } from './[token]/DownloadAll';
 import { countPreviewAction } from './actions';
+import { FileGlyph } from './FileGlyph';
 import { FileName } from './FileName';
 
 export type PreviewFile = Pick<TransferFile, '_key' | 'name' | 'size' | 'mime'>;
@@ -42,8 +43,8 @@ const extension = (name: string) => /\.([A-Za-z0-9]{1,5})$/.exec(name)?.[1].toUp
 const inViewer = (f: PreviewFile) =>
   /^(video|audio|text)\/|pdf|msword|officedocument|ms-excel|ms-powerpoint/.test(f.mime) || /\.(mp4|mov|m4v|webm|pdf|docx?|xlsx?|pptx?|mp3|wav|txt)$/i.test(f.name);
 
-/** Google's picture of a file, or its extension when there is none. */
-export function Thumb({ base, file, size = 'thumb', alt = '' }: { base: string; file: PreviewFile; size?: 'thumb' | 'large'; alt?: string }) {
+/** Google's picture of a file, or a drawing of its type when there is none. */
+export function Thumb({ base, file, size = 'thumb', alt = '', onNone }: { base: string; file: PreviewFile; size?: 'thumb' | 'large'; alt?: string; onNone?: () => void }) {
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const image = useRef<HTMLImageElement>(null);
@@ -55,14 +56,18 @@ export function Thumb({ base, file, size = 'thumb', alt = '' }: { base: string; 
     if (image.current.naturalWidth === 0) setFailed(true);
     else shown(image.current);
   }, []);
+  useEffect(() => {
+    if (failed) onNone?.();
+  }, [failed, onNone]);
   return (
     <span className="tx-thumb">
       {/* Also while the picture is on its way: Google can take a few seconds. */}
-      {ready ? null : <span className="tx-thumb__type">{extension(file.name) || '?'}</span>}
+      {ready ? null : <FileGlyph name={file.name} mime={file.mime} label={extension(file.name)} />}
       {failed ? null : (
         // eslint-disable-next-line @next/next/no-img-element -- private, per-link route: the image optimizer cannot send the visitor's cookie.
         <img
           ref={image}
+          data-ready={ready || undefined}
           src={`${base}/${file._key}?view=${size}`}
           alt={alt}
           loading="lazy"
@@ -77,12 +82,16 @@ export function Thumb({ base, file, size = 'thumb', alt = '' }: { base: string; 
 
 /** Strip of up to four pictures; opens the full-screen preview. */
 export function PreviewStrip({ base, files, lang, onOpen }: { base: string; files: PreviewFile[]; lang: 'tr' | 'en'; onOpen: () => void }) {
+  const [none, setNone] = useState(false);
+  const onNone = useCallback(() => setNone(true), []);
+  // A single file that cannot be shown: nothing to open.
+  const closed = none && files.length === 1 && !inViewer(files[0]);
   return (
-    <button type="button" className="tx-strip" onClick={onOpen}>
+    <button type="button" className="tx-strip" disabled={closed} aria-label={closed ? files[0].name : undefined} onClick={onOpen}>
       {files.slice(0, 4).map((f) => (
-        <Thumb key={f._key} base={base} file={f} />
+        <Thumb key={f._key} base={base} file={f} onNone={onNone} />
       ))}
-      <span className="tx-strip__label">{COPY[lang].show}</span>
+      {closed ? null : <span className="tx-strip__label">{COPY[lang].show}</span>}
     </button>
   );
 }
@@ -238,7 +247,14 @@ function Arrow({ d }: { d: string }) {
 
 function Large({ base, file, none }: { base: string; file: PreviewFile; none: string }) {
   const [failed, setFailed] = useState(false);
-  if (failed) return <p className="tx-text">{none}</p>;
+  if (failed) {
+    return (
+      <div className="tx-view__none">
+        <FileGlyph name={file.name} mime={file.mime} label={extension(file.name)} />
+        <p className="tx-text">{none}</p>
+      </div>
+    );
+  }
   return (
     // eslint-disable-next-line @next/next/no-img-element -- see Thumb
     <img src={`${base}/${file._key}?view=large`} alt={file.name} onError={() => setFailed(true)} />

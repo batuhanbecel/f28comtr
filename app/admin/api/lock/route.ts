@@ -16,7 +16,7 @@ function json(body: unknown, status = 200) {
 /**
  * Same-origin check for a mutation: the Origin header must name this host;
  * without Origin (some beacon implementations), Sec-Fetch-Site must say
- * same-origin. The session cookie is SameSite=Strict on top of this.
+ * same-origin. The session cookie is SameSite=Lax on top of this.
  */
 function sameOrigin(request: NextRequest): boolean {
   const origin = request.headers.get('origin');
