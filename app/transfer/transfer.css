@@ -1,6 +1,7 @@
 /* transfer.f28.com.tr: a full-screen photograph with one frosted card over it, a rail at the left
    that folds away, transfers at the top right and our channels at the bottom right.
-   Phones stack them: a strip of the photograph, then the card. */
+   Phones: the photograph fills the screen and stays, the card floats at the bottom of it and
+   scrolls with the page, our channels stand in one row under the card. */
 
 .tx {
   --tx-gutter: 1.25rem;
@@ -9,7 +10,6 @@
   --tx-rail: 0rem;
   --tx-w: 21rem;
   --tx-h: 41rem;
-  --tx-photo: 34svh;
   /* The site header's frosted glass; surfaces that carry forms and lists are denser. */
   --tx-blur: blur(20px) saturate(1.4);
   --tx-glass: rgb(var(--c-bg) / 0.72);
@@ -22,9 +22,11 @@
   background: rgb(var(--c-bg));
 }
 .tx__media {
-  position: relative;
+  position: fixed;
   z-index: -1;
-  height: var(--tx-photo);
+  inset: 0 0 auto;
+  /* The tallest the browser window gets: no jump when the address bar folds. */
+  height: 100lvh;
   overflow: hidden;
   background: rgb(20 20 20);
 }
@@ -40,7 +42,9 @@
 .tx__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0.6) 0%, rgb(0 0 0 / 0.1) 55%, rgb(0 0 0 / 0.55) 100%);
+  background:
+    linear-gradient(to bottom, rgb(0 0 0 / 0.55) 0%, transparent 24%),
+    linear-gradient(to top, rgb(0 0 0 / 0.65) 0%, transparent 30%);
 }
 .tx__bar {
   position: absolute;
@@ -83,14 +87,11 @@
   outline-color: #fff;
 }
 .tx__corner {
-  position: absolute;
-  top: calc(var(--tx-photo) - 3.5rem);
-  right: var(--tx-gutter);
-  left: var(--tx-gutter);
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  padding: 0.5rem var(--tx-gutter) calc(0.5rem + env(safe-area-inset-bottom, 0px));
 }
 .tx__credit {
   flex: 1;
@@ -156,15 +157,50 @@
 }
 .tx__panel {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  background: rgb(var(--c-bg));
+  border-radius: var(--tx-r);
+  background: var(--tx-glass-dense);
+  backdrop-filter: var(--tx-blur);
   color: rgb(var(--c-fg));
 }
 
 @media (max-width: 767px) {
+  .tx {
+    --tx-r: 20px;
+    --tx-r-sm: 12px;
+    --tx-glass-dense: rgb(var(--c-bg) / 0.8);
+  }
+  .tx__panel {
+    /* At the bottom, in reach of the thumb; long content grows up to the logo, then the page scrolls. */
+    margin: auto 0.75rem 0;
+    /* `clip`, not `hidden`: the foot sticks to the window, not to the card. */
+    overflow: clip;
+  }
+  /* Keeps the logo clear of the card. */
+  .tx::before {
+    content: '';
+    flex: none;
+    height: calc(5rem + env(safe-area-inset-top, 0px));
+  }
+  .tx__bar .tx-chip {
+    border-radius: var(--tx-r-sm);
+  }
   .tx__user {
     display: none;
+  }
+  /* One quiet row under the card instead of three boxes over the picture. */
+  .tx__corner {
+    gap: 0;
+    /* The icons end where the card does. */
+    padding-right: 0.65rem;
+  }
+  .tx__corner .tx-square {
+    background: none;
+    backdrop-filter: none;
+    color: #fff;
+  }
+  .tx__corner .tx-square--text {
+    padding-inline: 0.75rem;
   }
 }
 
@@ -189,6 +225,13 @@
     position: absolute;
     inset: 0;
     height: auto;
+  }
+  .tx__corner {
+    position: absolute;
+    right: var(--tx-gutter);
+    bottom: 1.25rem;
+    max-width: 60vw;
+    padding: 0;
   }
   .tx__scrim {
     background:
@@ -218,21 +261,11 @@
     /* Clears the folded rail's floating buttons, as it does the open rail. */
     margin-left: calc(max(var(--tx-rail), var(--tx-clear, 0rem)) + var(--tx-gutter));
     overflow: hidden;
-    border-radius: var(--tx-r);
-    background: var(--tx-glass-dense);
-    backdrop-filter: var(--tx-blur);
     transition: margin-left 0.35s var(--ease-out, ease);
   }
   .tx:has(.tx-rail) {
     --tx-clear: 5.5rem;
   }
-  .tx__corner {
-    top: auto;
-    bottom: 1.25rem;
-    left: auto;
-    max-width: 60vw;
-  }
-
   .tx-rail {
     position: absolute;
     z-index: 1;
@@ -762,29 +795,85 @@
   border-radius: 0;
 }
 @media (max-width: 767px) {
-  .tx:has(.tx-card) {
-    --tx-photo: 24svh;
+  .tx-body,
+  .tx-scroll {
+    gap: 1.25rem;
+    padding: 1.5rem var(--tx-gutter);
   }
-  .tx:has(.tx-form--get) {
-    --tx-photo: 8.5rem;
-  }
-  /* Little text: the photograph carries the page. */
-  .tx:has(.tx__panel--center .tx-body) {
-    --tx-photo: 52svh;
-  }
-  .tx-card {
-    display: flex;
-    flex-direction: column;
-  }
-  .tx-card .tx-foot {
-    margin-top: auto;
-  }
-  .tx-card .tx-foot,
-  /* The download button stays in reach however long the list is. */
-  .tx-side .tx-foot {
+  .tx-foot {
+    /* The main button stays in reach however long the list is. */
     position: sticky;
+    z-index: 1;
     bottom: 0;
+    padding: 0.875rem 0.875rem max(0.875rem, env(safe-area-inset-bottom, 0px));
     background: rgb(var(--c-bg));
+  }
+  /* First only the question that matters; the fields come with the files. */
+  .tx-card:has(.tx-drop[data-empty]) :is(.contact-field, .tx-options, .tx-foot__row, .tx-submit),
+  .tx-card:has(.tx-drop[data-empty]) .tx-foot:not(:has(.tx-error:not(:empty))) {
+    display: none;
+  }
+  .tx-card:has(.tx-drop[data-empty]) .tx-scroll {
+    gap: 0.9rem;
+  }
+  .tx-card:has(.tx-drop[data-empty]) .tx-hint {
+    order: 1;
+  }
+  .tx-card:has(.tx-drop[data-empty]) .tx-drop {
+    order: 2;
+    margin-top: 0.35rem;
+  }
+  .tx-drop[data-empty] button {
+    min-height: 7.5rem;
+  }
+  .tx-drop:not([data-empty]) button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+  }
+  .tx-drop:not([data-empty]) .tx-plus {
+    width: 1.1rem;
+    height: 1.1rem;
+  }
+  .tx-drop:not([data-empty]) svg {
+    width: 20px;
+  }
+  /* Stops above the foot when it is brought into view. */
+  .tx-options {
+    scroll-margin-bottom: 10rem;
+  }
+  .tx-percent {
+    font-size: 5.5rem;
+  }
+  .tx-form--get > .tx-strip {
+    grid-auto-rows: minmax(0, 1fr);
+    height: clamp(13.5rem, 32svh, 17rem);
+  }
+  /* Three or four pictures: two by two, the first of three across the top. */
+  .tx-form--get > .tx-strip:has(.tx-thumb:nth-child(3)) {
+    grid-auto-flow: row;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tx-form--get > .tx-strip .tx-thumb:first-child:nth-last-child(4) {
+    grid-column: 1 / -1;
+  }
+  .tx-form--get > .tx-strip .tx-glyph {
+    align-content: center;
+    padding-top: 0;
+  }
+  /* Above the "Önizle" label in the same corner. */
+  .tx-form--get > .tx-strip .tx-thumb:nth-child(4) .tx-glyph {
+    padding-bottom: 2.5rem;
+  }
+  .tx-form--get > .tx-strip .tx-thumb:first-child:not(:has(+ .tx-thumb)) .tx-glyph {
+    --glyph: 5.5rem;
+    gap: 0.6rem;
+  }
+  /* The sheet covers the page and has its own "Kapat". */
+  .tx__bar:has(.tx-sheet[data-open]) .tx-chip {
+    opacity: 0;
+    pointer-events: none;
   }
 }
 @media (min-width: 768px) {
@@ -821,6 +910,18 @@
     width: 50%;
     height: 100%;
   }
+  .tx-form--get > .tx-strip .tx-glyph {
+    --glyph: 4rem;
+    align-content: center;
+    gap: 0.6rem;
+    padding-top: 0;
+    font-size: 0.8125rem;
+  }
+  .tx-form--get > .tx-strip .tx-thumb:first-child:not(:has(+ .tx-thumb)) .tx-glyph {
+    --glyph: 8rem;
+    gap: 1rem;
+    font-size: 1rem;
+  }
   /* Three or four pictures: two by two, the first of three across the top. */
   .tx-form--get > .tx-strip:has(.tx-thumb:nth-child(3)) {
     grid-template-columns: 1fr 1fr;
@@ -840,6 +941,19 @@
 .tx-body h1.heading-lg {
   font-size: 1.625rem;
   line-height: 1.2;
+}
+.tx-phone-title {
+  font-size: 1.625rem;
+  line-height: 1.2;
+}
+@media (min-width: 768px) {
+  .tx-phone-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .tx-body h1:focus-visible {
   outline: none;
@@ -1251,18 +1365,53 @@
   height: 100%;
   object-fit: cover;
 }
-.tx-thumb__type {
+/* A drawing of the file's type, where there is no picture or not yet. */
+.tx-glyph {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.tx-glyph svg {
+  width: var(--glyph, 4rem);
+  height: var(--glyph, 4rem);
+}
+.tx-glyph__sheet {
+  fill: rgb(var(--c-fg) / 0.05);
+  stroke-opacity: 0.55;
+}
+/* Else a browser shows its broken-picture sign for a moment. */
+.tx-thumb img:not([data-ready]) {
+  opacity: 0;
+}
+.tx-thumb .tx-glyph {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  font-size: 0.9375rem;
-  font-weight: 600;
+  align-content: center;
 }
-/* Above the "Önizle" label. */
-.tx-strip .tx-thumb__type {
-  place-items: start;
-  padding: 0.75rem;
+/* The low strip on phones: above the "Önizle" label. */
+.tx-strip .tx-glyph {
+  --glyph: 2.5rem;
+  align-content: start;
+  gap: 0.2rem;
+  padding-top: 0.6rem;
+  font-size: 0.6875rem;
+}
+.tx-strip .tx-thumb:first-child:not(:has(+ .tx-thumb)) .tx-glyph {
+  --glyph: 4rem;
+  align-content: center;
+  padding-top: 0;
+  font-size: 0.8125rem;
+}
+.tx-view__none {
+  --glyph: 7rem;
+  display: grid;
+  justify-items: center;
+  gap: 1.5rem;
+  max-width: 26rem;
+  text-align: center;
 }
 .tx-strip {
   position: relative;
@@ -1352,9 +1501,6 @@
 .tx-wall .tx-thumb img {
   object-fit: contain;
 }
-.tx-wall .tx-thumb__type {
-  font-size: 1.5rem;
-}
 .tx-wall p {
   display: flex;
   justify-content: space-between;
@@ -1429,6 +1575,17 @@
 }
 
 @media (max-width: 767px) {
+  .tx-gallery__get {
+    width: 100%;
+  }
+  .tx-wall {
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem 0.75rem;
+  }
+  .tx-wall p {
+    display: grid;
+    gap: 0.1rem;
+  }
   .tx-view__bar {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }

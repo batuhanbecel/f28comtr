@@ -383,7 +383,7 @@ describe('password change', () => {
     expect(cookieSet).toHaveBeenCalledTimes(1);
     const [name, token, opts] = cookieSet.mock.calls[0] as [string, string, Record<string, unknown>];
     expect(name).toBe('f28_admin');
-    expect(opts).toMatchObject({ httpOnly: true, sameSite: 'strict', path: '/' });
+    expect(opts).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/' });
     const payload = await verifySessionToken(token);
     expect(payload).toMatchObject({ sub: ids.editor, role: 'editor', tv: 4 });
     expect(JSON.stringify(res)).not.toContain('scrypt');

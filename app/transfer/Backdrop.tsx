@@ -52,7 +52,7 @@ export function Backdrop({ slides, links, children }: { slides: TransferImage[];
                 loading="eager"
                 fetchPriority={i === 0 ? 'high' : 'low'}
                 placeholder={i === 0 ? undefined : 'empty'}
-                sizes={coverImageSizesSplit(s.src, 34, 100)}
+                sizes={coverImageSizesSplit(s.src, 100, 100)}
                 className="object-cover"
                 style={{ objectPosition: s.position }}
                 onLoad={() => setLoaded((v) => (v.has(i) ? v : new Set(v).add(i)))}

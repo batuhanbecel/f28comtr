@@ -11,7 +11,8 @@ export async function startSession(p: { sub: string; role: AdminRole; tv: number
   (await cookies()).set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'strict',
+    // Lax, not Strict: a link in an e-mail or chat has to open signed in. Changes are POSTs, which Lax never sends from other sites.
+    sameSite: 'lax',
     path: '/',
     expires,
   });

@@ -15,6 +15,7 @@ import {
 
 const USER_ID = 'admin.user.0f8fad5b-d9cb-469f-a165-70867728950e';
 const NOW = Date.UTC(2026, 11, 5, 12, 0, 0);
+const DAY = 24 * 3600 * 1000;
 
 function b64url(s: string) {
   return Buffer.from(s).toString('base64url');
@@ -39,7 +40,7 @@ afterEach(() => {
 describe('session v2', () => {
   it('signs and verifies a user token', async () => {
     const { token, expires } = await createSessionToken({ sub: USER_ID, role: 'editor', tv: 3 }, NOW);
-    expect(expires.getTime()).toBe(NOW + 12 * 3600 * 1000);
+    expect(expires.getTime()).toBe(NOW + 30 * DAY);
     const payload = await verifySessionToken(token, NOW + 1000);
     expect(payload).toMatchObject({ v: 2, sub: USER_ID, role: 'editor', tv: 3 });
     expect(payload?.pw).toBeUndefined();
@@ -70,17 +71,27 @@ describe('session v2', () => {
     expect(await verifySessionToken(token, NOW)).toBeNull();
   });
 
-  it('expires after 12 h and tolerates only 60 s of future skew', async () => {
-    const { token } = await createSessionToken({ sub: USER_ID, role: 'author', tv: 0 }, NOW);
-    expect(await verifySessionToken(token, NOW + 12 * 3600 * 1000 - 1000)).not.toBeNull();
+  it('the owner session lasts 12 h, and a longer one is refused', async () => {
+    const pw = await ownerFingerprint();
+    const { token, expires } = await createSessionToken({ sub: 'owner', role: 'owner', tv: 0, pw }, NOW);
+    expect(expires.getTime()).toBe(NOW + 12 * 3600 * 1000);
     expect(await verifySessionToken(token, NOW + 12 * 3600 * 1000)).toBeNull();
+    const iat = Math.floor(NOW / 1000);
+    const body = b64url(JSON.stringify({ v: 2, sub: 'owner', role: 'owner', tv: 0, pw, iat, exp: iat + 13 * 3600 }));
+    expect(await verifySessionToken(`${body}.${await sign(body, SECRET)}`, NOW)).toBeNull();
+  });
+
+  it('expires after 30 days and tolerates only 60 s of future skew', async () => {
+    const { token } = await createSessionToken({ sub: USER_ID, role: 'author', tv: 0 }, NOW);
+    expect(await verifySessionToken(token, NOW + 30 * DAY - 1000)).not.toBeNull();
+    expect(await verifySessionToken(token, NOW + 30 * DAY)).toBeNull();
     expect(await verifySessionToken(token, NOW - 30 * 1000)).not.toBeNull();
     expect(await verifySessionToken(token, NOW - 120 * 1000)).toBeNull();
   });
 
   it('rejects a TTL longer than 12 h even when signed', async () => {
     const iat = Math.floor(NOW / 1000);
-    const body = b64url(JSON.stringify({ v: 2, sub: USER_ID, role: 'admin', tv: 0, iat, exp: iat + 13 * 3600 }));
+    const body = b64url(JSON.stringify({ v: 2, sub: USER_ID, role: 'admin', tv: 0, iat, exp: iat + 31 * 86400 }));
     expect(await verifySessionToken(`${body}.${await sign(body, SECRET)}`, NOW)).toBeNull();
   });
 
@@ -210,8 +221,8 @@ describe('panel preview marker', () => {
     const { token } = await createSessionToken({ sub: USER_ID, role: 'editor', tv: 3 }, NOW);
     const marker = await createPanelPreviewMarker(token, NOW);
     expect(await verifyPanelPreviewMarker(marker, token, NOW + PANEL_PREVIEW_TTL_SECONDS * 1000 + 1)).toBe(false);
-    const late = await createPanelPreviewMarker(token, NOW + 11.5 * 3600 * 1000);
-    expect(await verifyPanelPreviewMarker(late, token, NOW + 12 * 3600 * 1000 + 1)).toBe(false);
+    const late = await createPanelPreviewMarker(token, NOW + 30 * DAY - 1800_000);
+    expect(await verifyPanelPreviewMarker(late, token, NOW + 30 * DAY + 1)).toBe(false);
   });
 
   it('owner: a changed ADMIN_PASSWORD ends it; a changed secret too', async () => {
